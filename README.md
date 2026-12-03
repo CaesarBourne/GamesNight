@@ -16,12 +16,12 @@ For the full PWA/offline experience (service worker is production-only):
 npm run build && npm start
 ```
 
-- **Play:** `/games/truth-or-dare` — add player names, pick a vibe. A roulette wheel spins to pick
+- **Play:** `/games/truth-or-dare` — add player names (saved only in that browser, never on the server), pick a vibe. A roulette wheel spins to pick
   who's up; choose Truth/Dare (or "Let fate decide" to spin for it) and the card flips in.
   "Pass" draws another; "Done" spins for the next player. Cards don't repeat until a pile runs out.
 - **Deck:** the 281-card deck lives in `src/games/truth-or-dare/deck.ts` (emoji + category + level per
-  card). It's imported once by the `pdf-deck-v1` seed batch in `src/lib/db.ts`; to ship more cards
-  in code, add a new batch with a new name.
+  card). It's imported once by the `pdf-deck-v1` seed batch (in both `src/lib/db.ts` and
+  `src/lib/pg.ts`); to ship more cards in code, add a new batch with a new name to both.
 - **Admin:** `/admin` — log in with `ADMIN_PASSWORD` (defaults to `gamesnight` if unset) to add, edit,
   re-categorise or delete truths & dares. Paste several at once, one per line.
   Use `{player}` in a card to insert a random other player's name.
@@ -32,7 +32,7 @@ npm run build && npm start
 | --- | --- |
 | Database | Postgres when `DATABASE_URL` is set (`src/lib/pg.ts`), else SQLite via `node:sqlite` at `data/gamesnight.db` (`src/lib/db.ts`, override with `DATABASE_PATH`). Created + seeded on first request. |
 | Data access | `src/lib/repo.ts` (picks the backend) |
-| API | `src/app/api/prompts/[game]` (public), `src/app/api/players`, `src/app/api/admin/*` (cookie-protected) |
+| API | `src/app/api/prompts/[game]` (public), `src/app/api/admin/*` (cookie-protected) |
 | Offline | `public/sw.js` caches pages, assets and game data; the game also mirrors data to `localStorage` |
 | Manifest/icons | `src/app/manifest.ts`, `public/icon*.png` |
 
