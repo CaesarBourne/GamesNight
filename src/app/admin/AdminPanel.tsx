@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { GAMES } from "@/games/registry";
 import { KINDS, LEVELS, type Kind, type Level, type Prompt } from "@/games/truth-or-dare/types";
+import { RoomManager } from "./RoomManager";
 
 const CONTENT_GAMES = GAMES.filter((g) => g.hasPrompts);
 
@@ -52,11 +53,38 @@ export function AdminPanel() {
       {admin === null ? (
         <p className="m-auto animate-pulse text-white/60">Loading…</p>
       ) : admin ? (
-        <PromptManager />
+        <AdminTabs />
       ) : (
         <Login onSuccess={() => setAdmin(true)} />
       )}
     </main>
+  );
+}
+
+function AdminTabs() {
+  const [tab, setTab] = useState<"cards" | "rooms">("cards");
+  return (
+    <>
+      <nav className="grid grid-cols-2 gap-1 rounded-2xl bg-white/5 p-1">
+        {(
+          [
+            ["cards", "🃏 Cards"],
+            ["rooms", "🌐 Rooms"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            className={`rounded-xl py-2 font-semibold transition ${
+              tab === id ? "bg-violet-600 text-white" : "text-white/60 hover:bg-white/10"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {tab === "cards" ? <PromptManager /> : <RoomManager />}
+    </>
   );
 }
 

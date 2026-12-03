@@ -148,7 +148,7 @@ export function TruthOrDare({ room = null, invite = false }: { room?: string | n
         <div className="m-auto flex flex-col items-center gap-4 text-center">
           <p className="text-5xl">🚪</p>
           <p className="text-lg font-semibold">
-            Room <span className="font-mono tracking-[0.2em]">{room}</span> doesn&apos;t exist.
+            Room <span className="font-mono tracking-[0.2em]">{room}</span> was closed or doesn&apos;t exist.
           </p>
           <Link href={`/games/${GAME}`} className="rounded-2xl bg-white px-5 py-3 font-bold text-black">
             Back to the game
