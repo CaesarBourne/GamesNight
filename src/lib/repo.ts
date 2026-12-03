@@ -180,3 +180,75 @@ export async function updateRoom(
     .get(state, code, baseVersion) as { version: number } | undefined;
   return row?.version ?? null;
 }
+
+/* ── Room admin ───────────────────────────────────────── */
+
+export type RoomSummary = {
+  code: string;
+  game: string;
+  players: string[];
+  phase: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type RoomRow = Room & { created_at: string | Date; updated_at: string | Date };
+
+// SQLite stores "YYYY-MM-DD HH:MM:SS" (UTC); Postgres returns Dates.
+const iso = (v: string | Date) =>
+  v instanceof Date ? v.toISOString() : new Date(v.replace(" ", "T") + "Z").toISOString();
+
+function summarize(r: RoomRow): RoomSummary {
+  let players: string[] = [];
+  let phase = "setup";
+  try {
+    const s = JSON.parse(r.state);
+    if (Array.isArray(s.players)) players = s.players.filter((p: unknown) => typeof p === "string");
+    if (s.phase === "play") phase = "play";
+  } catch {
+    /* unreadable state — still listable/deletable */
+  }
+  return {
+    code: r.code,
+    game: r.game,
+    players,
+    phase,
+    version: Number(r.version),
+    createdAt: iso(r.created_at),
+    updatedAt: iso(r.updated_at),
+  };
+}
+
+export async function listRooms(): Promise<RoomSummary[]> {
+  if (isPostgres()) {
+    const sql = await pg();
+    const rows = await sql<RoomRow[]>`SELECT * FROM rooms ORDER BY updated_at DESC LIMIT 500`;
+    return rows.map(summarize);
+  }
+  const rows = (await sqlite())
+    .prepare("SELECT * FROM rooms ORDER BY updated_at DESC LIMIT 500")
+    .all() as RoomRow[];
+  return rows.map(summarize);
+}
+
+export async function deleteRoom(code: string): Promise<boolean> {
+  if (isPostgres()) {
+    const sql = await pg();
+    return (await sql`DELETE FROM rooms WHERE code = ${code}`).count > 0;
+  }
+  return Number((await sqlite()).prepare("DELETE FROM rooms WHERE code = ?").run(code).changes) > 0;
+}
+
+/** Delete rooms nobody has played in for `days` days. Returns how many went. */
+export async function deleteIdleRooms(days: number): Promise<number> {
+  if (isPostgres()) {
+    const sql = await pg();
+    return (await sql`DELETE FROM rooms WHERE updated_at < now() - make_interval(days => ${days})`).count;
+  }
+  return Number(
+    (await sqlite())
+      .prepare("DELETE FROM rooms WHERE updated_at < datetime('now', ?)")
+      .run(`-${days} days`).changes,
+  );
+}
