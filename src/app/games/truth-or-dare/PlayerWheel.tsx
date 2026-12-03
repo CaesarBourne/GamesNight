@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 
-const PALETTE = [
+export const PALETTE = [
   "from-fuchsia-500 to-rose-600",
   "from-violet-500 to-indigo-600",
   "from-amber-400 to-orange-600",
@@ -110,27 +110,32 @@ export function PlayerWheel({
         )}
       </div>
 
-      {/* emoji burst on landing */}
-      {burst && (
-        <div key={burst.id} className="pointer-events-none absolute left-1/2 top-1/2">
-          {burst.parts.map((p, i) => (
-            <span
-              key={i}
-              className="particle absolute text-2xl"
-              style={
-                {
-                  "--x": `${p.x}px`,
-                  "--y": `${p.y}px`,
-                  "--r": `${p.r}deg`,
-                  animationDelay: `${p.delay}s`,
-                } as CSSProperties
-              }
-            >
-              {p.emoji}
-            </span>
-          ))}
-        </div>
-      )}
+      <BurstLayer burst={burst} />
+    </div>
+  );
+}
+
+/** Emoji confetti that explodes from the centre when a player is picked. */
+export function BurstLayer({ burst }: { burst: Burst | null }) {
+  if (!burst) return null;
+  return (
+    <div key={burst.id} className="pointer-events-none absolute left-1/2 top-1/2 z-10">
+      {burst.parts.map((p, i) => (
+        <span
+          key={i}
+          className="particle absolute text-2xl"
+          style={
+            {
+              "--x": `${p.x}px`,
+              "--y": `${p.y}px`,
+              "--r": `${p.r}deg`,
+              animationDelay: `${p.delay}s`,
+            } as CSSProperties
+          }
+        >
+          {p.emoji}
+        </span>
+      ))}
     </div>
   );
 }

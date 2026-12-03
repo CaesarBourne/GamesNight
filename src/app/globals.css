@@ -444,3 +444,29 @@ body {
     display: none;
   }
 }
+
+/* ── Dice picker: shadow breathes as the cube tumbles ─── */
+.dice-shadow {
+  animation: dice-shadow 2.4s cubic-bezier(0.15, 0.75, 0.2, 1) both;
+}
+@keyframes dice-shadow {
+  0% {
+    transform: translateX(-50%) scale(1);
+  }
+  25% {
+    transform: translateX(-50%) scale(0.45);
+    opacity: 0.25;
+  }
+  55% {
+    transform: translateX(-50%) scale(0.8);
+  }
+  100% {
+    transform: translateX(-50%) scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dice-shadow {
+    animation: none;
+  }
+}

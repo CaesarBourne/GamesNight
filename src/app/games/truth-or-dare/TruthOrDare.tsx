@@ -1,10 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Kind, Level, Prompt } from "@/games/truth-or-dare/types";
 import { fetchWithLocalCache, readLocal, writeLocal } from "@/lib/local-cache";
 import { PlayerWheel, makeBurst, type Burst } from "./PlayerWheel";
+import {
+  BottlePicker,
+  CarouselPicker,
+  DicePicker,
+  PICKERS,
+  PICKER_MS,
+  type Pick,
+  type PickerStyle,
+} from "./Pickers";
 import { PromptCard } from "./PromptCard";
 import { ShotOverlay } from "./ShotOverlay";
 import { useSpin } from "./useSpin";
@@ -39,6 +48,10 @@ export function TruthOrDare() {
   const [drawId, setDrawId] = useState(0);
   const [used, setUsed] = useState<number[]>([]);
   const [shot, setShot] = useState(false);
+  const [picker, setPicker] = useState<PickerStyle>("wheel");
+  const [pick, setPick] = useState<Pick>({ target: 0, id: 0 });
+  const [picking, setPicking] = useState(false);
+  const pickTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const wheel = useSpin();
   const kindSpin = useSpin();
@@ -56,13 +69,23 @@ export function TruthOrDare() {
       setPrompts(p.data?.prompts ?? []);
       setOffline(p.offline);
       setPlayers(readLocal<{ players: string[] }>("players")?.players ?? []);
+      const savedPicker = readLocal<PickerStyle>("picker");
+      if (savedPicker && PICKERS.some((p) => p.id === savedPicker)) setPicker(savedPicker);
       const savedMode = readLocal<Mode>(`mode:${GAME}`);
       if (savedMode) setMode(savedMode);
     })();
+    const timers = pickTimers;
     return () => {
       cancelled = true;
+      timers.current.forEach(clearTimeout);
     };
   }, []);
+
+  function cancelPick() {
+    pickTimers.current.forEach(clearTimeout);
+    pickTimers.current = [];
+    setPicking(false);
+  }
 
   const counts = useMemo(() => {
     const c = { normal: 0, hot: 0, mixed: 0 };
@@ -99,16 +122,33 @@ export function TruthOrDare() {
     if (players.length > 1 && a === b && a === target) {
       target = (target + 1 + randomInt(players.length - 1)) % players.length;
     }
-    wheel.spin(players.length, target, () => {
+    const land = () => {
       setTurn(target);
       setHistory((h) => [...h.slice(-5), target]);
       setBurst(makeBurst());
       setStage("choose");
-    });
+    };
+    if (picker === "wheel") {
+      wheel.spin(players.length, target, land);
+      return;
+    }
+    // 3D pickers animate via CSS transitions, so let the picker render in its
+    // resting pose first, then move it to the new target.
+    cancelPick();
+    setPicking(true);
+    const t = pickTimers.current;
+    t.push(setTimeout(() => setPick((p) => ({ target, id: p.id + 1 })), 60));
+    t.push(
+      setTimeout(() => {
+        setPicking(false);
+        land();
+      }, 60 + PICKER_MS[picker] + 250),
+    );
   }
 
   function start() {
     writeLocal(`mode:${GAME}`, mode);
+    writeLocal("picker", picker);
     setHistory([]);
     setPhase("play");
     spinPlayer();
@@ -225,6 +265,26 @@ export function TruthOrDare() {
           </div>
         </section>
 
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">Pick who&apos;s next with</h2>
+          <div className="grid grid-cols-4 gap-2">
+            {PICKERS.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setPicker(p.id)}
+                className={`flex flex-col items-center gap-1 rounded-2xl border px-1 py-3 text-xs font-semibold transition ${
+                  picker === p.id
+                    ? "border-amber-300 bg-amber-400/15"
+                    : "border-white/10 bg-white/5 hover:bg-white/10"
+                }`}
+              >
+                <span className="text-2xl">{p.emoji}</span>
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
         <button
           onClick={start}
           disabled={players.length < 2}
@@ -245,6 +305,7 @@ export function TruthOrDare() {
         <button
           onClick={() => {
             wheel.reset();
+            cancelPick();
             kindSpin.reset();
             setPhase("setup");
           }}
@@ -260,13 +321,28 @@ export function TruthOrDare() {
 
       {stage !== "card" ? (
         <div className="flex flex-1 flex-col justify-center gap-8">
-          <PlayerWheel
-            players={players}
-            active={wheel.active}
-            winner={stage === "choose" ? turn : null}
-            spinning={wheel.spinning}
-            burst={burst}
-          />
+          {picker === "wheel" ? (
+            <PlayerWheel
+              players={players}
+              active={wheel.active}
+              winner={stage === "choose" ? turn : null}
+              spinning={wheel.spinning}
+              burst={burst}
+            />
+          ) : (
+            (() => {
+              const P =
+                picker === "dice" ? DicePicker : picker === "bottle" ? BottlePicker : CarouselPicker;
+              return (
+                <P
+                  players={players}
+                  pick={pick}
+                  winner={stage === "choose" && !picking ? turn : null}
+                  burst={burst}
+                />
+              );
+            })()
+          )}
 
           {stage === "choose" && turn !== null ? (
             <div className="animate-card-in grid gap-3">
