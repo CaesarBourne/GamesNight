@@ -1,6 +1,6 @@
 /* Games Night service worker — offline caching.
  * Bump VERSION to force clients to drop old caches. */
-const VERSION = "v2";
+const VERSION = "v3";
 const CACHE = `gamesnight-${VERSION}`;
 const PRECACHE = [
   "/",
@@ -62,8 +62,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache admin endpoints or the admin page.
-  if (url.pathname.startsWith("/api/admin") || url.pathname.startsWith("/admin")) return;
+  // Never cache admin, or live room data (it's polled every second).
+  if (
+    url.pathname.startsWith("/api/admin") ||
+    url.pathname.startsWith("/admin") ||
+    url.pathname.startsWith("/api/rooms")
+  )
+    return;
 
   // Hashed build assets never change — serve from cache.
   if (url.pathname.startsWith("/_next/static/")) {

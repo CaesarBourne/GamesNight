@@ -2,22 +2,32 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { DECK } from "@/games/truth-or-dare/deck";
+import { PLAYER_NAME_EDITS } from "@/games/truth-or-dare/player-name-edits";
 import { PLACEHOLDER_TEXTS } from "@/games/truth-or-dare/seed";
 
 const DB_PATH =
-  process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "gamesnight.db");
+  process.env.DATABASE_PATH ??
+  path.join(process.cwd(), "data", "gamesnight.db");
 
 // Reuse one connection across hot reloads in dev. Bump SCHEMA_VERSION when
 // init() changes so a running dev server re-applies migrations on reload.
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 4;
 const globalForDb = globalThis as unknown as {
   __gamesNightDb?: DatabaseSync;
   __gamesNightSchema?: number;
 };
 
-function addColumnIfMissing(db: DatabaseSync, table: string, column: string, ddl: string) {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+function addColumnIfMissing(
+  db: DatabaseSync,
+  table: string,
+  column: string,
+  ddl: string,
+) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as {
+    name: string;
+  }[];
+  if (!cols.some((c) => c.name === column))
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
 }
 
 /**
@@ -30,7 +40,9 @@ const SEED_BATCHES: { name: string; run: (db: DatabaseSync) => void }[] = [
     name: "pdf-deck-v1",
     run(db) {
       // Remove the original placeholder cards (only exact, unedited ones).
-      const del = db.prepare("DELETE FROM prompts WHERE game = 'truth-or-dare' AND text = ?");
+      const del = db.prepare(
+        "DELETE FROM prompts WHERE game = 'truth-or-dare' AND text = ?",
+      );
       for (const t of PLACEHOLDER_TEXTS) del.run(t);
 
       const insert = db.prepare(
@@ -38,8 +50,19 @@ const SEED_BATCHES: { name: string; run: (db: DatabaseSync) => void }[] = [
          VALUES ('truth-or-dare', ?, ?, ?, ?, ?)`,
       );
       for (const g of DECK) {
-        for (const [emoji, text] of g.cards) insert.run(g.kind, g.level, g.category, emoji, text);
+        for (const [emoji, text] of g.cards)
+          insert.run(g.kind, g.level, g.category, emoji, text);
       }
+    },
+  },
+  {
+    // Cards now name the other player ({player}) instead of "me"/"your partner".
+    name: "player-names-v1",
+    run(db) {
+      const upd = db.prepare(
+        "UPDATE prompts SET text = ? WHERE game = 'truth-or-dare' AND text = ?",
+      );
+      for (const [from, to] of PLAYER_NAME_EDITS) upd.run(to, from);
     },
   },
 ];
@@ -58,13 +81,27 @@ function init(db: DatabaseSync) {
     );
     CREATE INDEX IF NOT EXISTS prompts_game_idx ON prompts (game);
 
+    CREATE TABLE IF NOT EXISTS rooms (
+      code       TEXT PRIMARY KEY,
+      game       TEXT NOT NULL,
+      state      TEXT NOT NULL,
+      version    INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS seed_batches (
       name       TEXT PRIMARY KEY,
       applied_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
 
-  addColumnIfMissing(db, "prompts", "category", "category TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(
+    db,
+    "prompts",
+    "category",
+    "category TEXT NOT NULL DEFAULT ''",
+  );
   addColumnIfMissing(db, "prompts", "emoji", "emoji TEXT NOT NULL DEFAULT ''");
 
   const applied = db.prepare("SELECT 1 FROM seed_batches WHERE name = ?");
