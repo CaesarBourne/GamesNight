@@ -9,5 +9,5 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/prompts/[game]"
   if (!getGame(game)) {
     return Response.json({ error: "Unknown game" }, { status: 404 });
   }
-  return Response.json({ prompts: listPrompts(game) });
+  return Response.json({ prompts: await listPrompts(game) });
 }

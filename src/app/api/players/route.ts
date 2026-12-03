@@ -3,7 +3,7 @@ import { listPlayers, savePlayers } from "@/lib/repo";
 
 export async function GET() {
   await connection();
-  return Response.json({ players: listPlayers() });
+  return Response.json({ players: await listPlayers() });
 }
 
 export async function PUT(req: Request) {
@@ -17,6 +17,6 @@ export async function PUT(req: Request) {
     .map((n) => n.trim().slice(0, 40))
     .filter(Boolean)
     .slice(0, 20);
-  savePlayers(names);
+  await savePlayers(names);
   return Response.json({ players: names });
 }
