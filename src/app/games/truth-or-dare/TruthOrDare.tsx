@@ -6,6 +6,7 @@ import type { Kind, Level, Prompt } from "@/games/truth-or-dare/types";
 import { fetchWithLocalCache, readLocal, writeLocal } from "@/lib/local-cache";
 import { PlayerWheel, makeBurst, type Burst } from "./PlayerWheel";
 import { PromptCard } from "./PromptCard";
+import { ShotOverlay } from "./ShotOverlay";
 import { useSpin } from "./useSpin";
 
 const GAME = "truth-or-dare";
@@ -37,22 +38,24 @@ export function TruthOrDare() {
   const [current, setCurrent] = useState<Current | null>(null);
   const [drawId, setDrawId] = useState(0);
   const [used, setUsed] = useState<number[]>([]);
+  const [shot, setShot] = useState(false);
 
   const wheel = useSpin();
   const kindSpin = useSpin();
 
-  // Load prompts + players (network first, local fallback for offline play).
+  // Load prompts (network first, local fallback for offline play). Player names
+  // are private to this browser — they live only in localStorage.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [p, pl] = await Promise.all([
-        fetchWithLocalCache<{ prompts: Prompt[] }>(`/api/prompts/${GAME}`, `prompts:${GAME}`),
-        fetchWithLocalCache<{ players: string[] }>("/api/players", "players"),
-      ]);
+      const p = await fetchWithLocalCache<{ prompts: Prompt[] }>(
+        `/api/prompts/${GAME}`,
+        `prompts:${GAME}`,
+      );
       if (cancelled) return;
       setPrompts(p.data?.prompts ?? []);
       setOffline(p.offline);
-      setPlayers(pl.data?.players ?? []);
+      setPlayers(readLocal<{ players: string[] }>("players")?.players ?? []);
       const savedMode = readLocal<Mode>(`mode:${GAME}`);
       if (savedMode) setMode(savedMode);
     })();
@@ -73,8 +76,14 @@ export function TruthOrDare() {
   function addPlayer() {
     const name = nameInput.trim().slice(0, 40);
     if (!name || players.includes(name)) return;
-    setPlayers([...players, name]);
+    updatePlayers([...players, name]);
     setNameInput("");
+  }
+
+  /** Players are saved on this device only, never sent to the server. */
+  function updatePlayers(next: string[]) {
+    setPlayers(next);
+    writeLocal("players", { players: next });
   }
 
   /** Spin the wheel and land on a random player (never the same one 3× in a row). */
@@ -99,14 +108,7 @@ export function TruthOrDare() {
   }
 
   function start() {
-    writeLocal("players", { players });
     writeLocal(`mode:${GAME}`, mode);
-    // Best effort — keeps the list in the database for next time / other devices.
-    fetch("/api/players", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ players }),
-    }).catch(() => {});
     setHistory([]);
     setPhase("play");
     spinPlayer();
@@ -188,7 +190,7 @@ export function TruthOrDare() {
                   {p}
                   <button
                     aria-label={`Remove ${p}`}
-                    onClick={() => setPlayers(players.filter((x) => x !== p))}
+                    onClick={() => updatePlayers(players.filter((x) => x !== p))}
                     className="grid size-6 place-items-center rounded-full bg-white/10 text-xs hover:bg-rose-500"
                   >
                     ✕
@@ -320,10 +322,10 @@ export function TruthOrDare() {
             />
             <div className="mx-auto grid w-full max-w-[25rem] grid-cols-[1fr_1.6fr] gap-3">
               <button
-                onClick={() => turn !== null && draw(current.kind, turn)}
-                className="rounded-2xl border border-white/15 py-4 font-semibold hover:bg-white/10"
+                onClick={() => setShot(true)}
+                className="rounded-2xl border border-amber-300/40 bg-amber-400/10 py-4 font-semibold text-amber-200 hover:bg-amber-400/20"
               >
-                Pass ↻
+                🥃 Pass
               </button>
               <button
                 onClick={spinPlayer}
@@ -332,6 +334,16 @@ export function TruthOrDare() {
                 Done · Spin next 🎲
               </button>
             </div>
+            {shot && (
+              <ShotOverlay
+                player={player}
+                onCancel={() => setShot(false)}
+                onTaken={() => {
+                  setShot(false);
+                  spinPlayer();
+                }}
+              />
+            )}
           </div>
         )
       )}

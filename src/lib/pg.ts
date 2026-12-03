@@ -45,12 +45,6 @@ async function init(sql: Sql) {
     )`;
   await sql`CREATE INDEX IF NOT EXISTS prompts_game_idx ON prompts (game)`;
   await sql`
-    CREATE TABLE IF NOT EXISTS players (
-      id       SERIAL PRIMARY KEY,
-      name     TEXT NOT NULL,
-      position INTEGER NOT NULL
-    )`;
-  await sql`
     CREATE TABLE IF NOT EXISTS seed_batches (
       name       TEXT PRIMARY KEY,
       applied_at TIMESTAMPTZ NOT NULL DEFAULT now()

@@ -58,12 +58,6 @@ function init(db: DatabaseSync) {
     );
     CREATE INDEX IF NOT EXISTS prompts_game_idx ON prompts (game);
 
-    CREATE TABLE IF NOT EXISTS players (
-      id       INTEGER PRIMARY KEY AUTOINCREMENT,
-      name     TEXT NOT NULL,
-      position INTEGER NOT NULL
-    );
-
     CREATE TABLE IF NOT EXISTS seed_batches (
       name       TEXT PRIMARY KEY,
       applied_at TEXT NOT NULL DEFAULT (datetime('now'))
