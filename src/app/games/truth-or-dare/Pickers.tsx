@@ -9,7 +9,8 @@ import { BurstLayer, PALETTE, type Burst } from "./PlayerWheel";
  * transform that lands on that player, and the parent calls back after
  * PICKER_MS[style]. Extra full turns scale with `id`, so every spin moves forward.
  */
-export type PickerStyle = "wheel" | "dice" | "bottle" | "carousel";
+import type { PickerStyle } from "@/games/truth-or-dare/state";
+export type { PickerStyle };
 
 export const PICKERS: { id: PickerStyle; emoji: string; label: string }[] = [
   { id: "wheel", emoji: "🎡", label: "Wheel" },
@@ -43,7 +44,7 @@ function WinnerLabel({
   winner: number | null;
 }) {
   return (
-    <div className="grid h-16 place-items-center text-center">
+    <div className="grid h-16 place-items-center text-center short:hidden">
       {winner !== null && (
         <div className="animate-card-in">
           <p className="max-w-[16rem] truncate bg-gradient-to-r from-rose-300 via-fuchsia-300 to-amber-200 bg-clip-text text-3xl font-black text-transparent">

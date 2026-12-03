@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { DECK } from "@/games/truth-or-dare/deck";
+import { PLAYER_NAME_EDITS } from "@/games/truth-or-dare/player-name-edits";
 import { PLACEHOLDER_TEXTS } from "@/games/truth-or-dare/seed";
 
 /**
@@ -11,7 +12,10 @@ export type Sql = postgres.Sql;
 
 const globalForPg = globalThis as unknown as { __gamesNightPg?: Promise<Sql> };
 
-const SEED_BATCHES: { name: string; run: (tx: postgres.TransactionSql) => Promise<unknown> }[] = [
+const SEED_BATCHES: {
+  name: string;
+  run: (tx: postgres.TransactionSql) => Promise<unknown>;
+}[] = [
   {
     name: "pdf-deck-v1",
     async run(tx) {
@@ -29,6 +33,14 @@ const SEED_BATCHES: { name: string; run: (tx: postgres.TransactionSql) => Promis
       await tx`INSERT INTO prompts ${tx(rows, "game", "kind", "level", "category", "emoji", "text")}`;
     },
   },
+  {
+    name: "player-names-v1",
+    async run(tx) {
+      for (const [from, to] of PLAYER_NAME_EDITS) {
+        await tx`UPDATE prompts SET text = ${to} WHERE game = 'truth-or-dare' AND text = ${from}`;
+      }
+    },
+  },
 ];
 
 async function init(sql: Sql) {
@@ -44,6 +56,15 @@ async function init(sql: Sql) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
   await sql`CREATE INDEX IF NOT EXISTS prompts_game_idx ON prompts (game)`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS rooms (
+      code       TEXT PRIMARY KEY,
+      game       TEXT NOT NULL,
+      state      TEXT NOT NULL,
+      version    INTEGER NOT NULL DEFAULT 1,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`;
   await sql`
     CREATE TABLE IF NOT EXISTS seed_batches (
       name       TEXT PRIMARY KEY,

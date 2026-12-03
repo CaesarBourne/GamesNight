@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Short landscape screens (a phone on its side): lay the game out side by side. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 520px));
+
 :root {
   --background: #120a1f;
   --foreground: #f5f0ff;
@@ -467,6 +470,34 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .dice-shadow {
+    animation: none;
+  }
+}
+
+/* ── Hourglass ────────────────────────────────────────── */
+.hourglass-stream {
+  animation: hourglass-stream 0.35s linear infinite;
+}
+@keyframes hourglass-stream {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.hourglass-urgent {
+  animation: hourglass-urgent 1s ease-in-out infinite;
+}
+@keyframes hourglass-urgent {
+  50% {
+    transform: scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hourglass-stream,
+  .hourglass-urgent {
     animation: none;
   }
 }

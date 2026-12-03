@@ -19,6 +19,12 @@ npm run build && npm start
 - **Play:** `/games/truth-or-dare` — add player names (saved only in that browser, never on the server), pick a vibe. A roulette wheel spins to pick
   who's up; choose Truth/Dare (or "Let fate decide" to spin for it) and the card flips in.
   "Pass" draws another; "Done" spins for the next player. Cards don't repeat until a pile runs out.
+- **Hourglass:** each card gets 60 seconds (`TURN_MS` in `src/games/truth-or-dare/state.ts`); when the
+  sand runs out the Pass/shot screen opens automatically.
+- **Online rooms:** "Create a room" on the setup screen → share the QR code / link
+  (`/games/truth-or-dare/room/<CODE>`). Names, settings and the whole game are stored in the `rooms`
+  table and every phone polls `/api/rooms/<CODE>` once a second; writes use a version number so two
+  phones tapping at once can't overwrite each other. Animations play locally on each phone.
 - **Deck:** the 281-card deck lives in `src/games/truth-or-dare/deck.ts` (emoji + category + level per
   card). It's imported once by the `pdf-deck-v1` seed batch (in both `src/lib/db.ts` and
   `src/lib/pg.ts`); to ship more cards in code, add a new batch with a new name to both.

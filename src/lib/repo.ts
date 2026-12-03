@@ -113,3 +113,70 @@ export async function deletePrompt(id: number): Promise<boolean> {
   const res = (await sqlite()).prepare("DELETE FROM prompts WHERE id = ?").run(id);
   return Number(res.changes) > 0;
 }
+
+/* ── Online rooms ─────────────────────────────────────── */
+
+export type Room = { code: string; game: string; state: string; version: number };
+
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
+const newCode = () =>
+  Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
+
+export async function createRoom(game: string, state: string): Promise<Room> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = newCode();
+    if (isPostgres()) {
+      const sql = await pg();
+      const rows = await sql<Room[]>`
+        INSERT INTO rooms (code, game, state) VALUES (${code}, ${game}, ${state})
+        ON CONFLICT (code) DO NOTHING RETURNING code, game, state, version`;
+      if (rows[0]) return rows[0];
+    } else {
+      const row = (await sqlite())
+        .prepare(
+          `INSERT INTO rooms (code, game, state) VALUES (?, ?, ?)
+           ON CONFLICT (code) DO NOTHING RETURNING code, game, state, version`,
+        )
+        .get(code, game, state) as Room | undefined;
+      if (row) return row;
+    }
+  }
+  throw new Error("Could not allocate a room code");
+}
+
+export async function getRoom(code: string): Promise<Room | null> {
+  if (isPostgres()) {
+    const sql = await pg();
+    const [row] = await sql<Room[]>`SELECT code, game, state, version FROM rooms WHERE code = ${code}`;
+    return row ?? null;
+  }
+  const row = (await sqlite())
+    .prepare("SELECT code, game, state, version FROM rooms WHERE code = ?")
+    .get(code) as Room | undefined;
+  return row ?? null;
+}
+
+/**
+ * Optimistic concurrency: the write only lands if nobody else changed the room
+ * since `baseVersion`. Returns the new version, or null on a conflict.
+ */
+export async function updateRoom(
+  code: string,
+  state: string,
+  baseVersion: number,
+): Promise<number | null> {
+  if (isPostgres()) {
+    const sql = await pg();
+    const rows = await sql<{ version: number }[]>`
+      UPDATE rooms SET state = ${state}, version = version + 1, updated_at = now()
+      WHERE code = ${code} AND version = ${baseVersion} RETURNING version`;
+    return rows[0]?.version ?? null;
+  }
+  const row = (await sqlite())
+    .prepare(
+      `UPDATE rooms SET state = ?, version = version + 1, updated_at = datetime('now')
+       WHERE code = ? AND version = ? RETURNING version`,
+    )
+    .get(state, code, baseVersion) as { version: number } | undefined;
+  return row?.version ?? null;
+}

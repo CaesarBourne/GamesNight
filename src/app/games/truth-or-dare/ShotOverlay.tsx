@@ -9,10 +9,13 @@ export function ShotOverlay({
   player,
   onTaken,
   onCancel,
+  timeUp = false,
 }: {
   player: string;
   onTaken: () => void;
-  onCancel: () => void;
+  /** Omitted when the hourglass ran out — no going back then. */
+  onCancel?: () => void;
+  timeUp?: boolean;
 }) {
   return (
     <div
@@ -87,7 +90,7 @@ export function ShotOverlay({
       </div>
 
       <p className="shot-caption text-center text-xl font-extrabold">
-        {player} passes… <span className="whitespace-nowrap text-amber-300">take a shot! 🥃</span>
+        {timeUp ? `⏳ Time's up, ${player}!` : `${player} passes…`} <span className="whitespace-nowrap text-amber-300">take a shot! 🥃</span>
       </p>
 
       <div className="shot-actions flex w-full max-w-[22rem] flex-col gap-2">
@@ -97,9 +100,11 @@ export function ShotOverlay({
         >
           Shot taken ✅
         </button>
-        <button onClick={onCancel} className="py-2 text-sm text-white/50 hover:text-white/80">
-          Back to the card
-        </button>
+        {onCancel && (
+          <button onClick={onCancel} className="py-2 text-sm text-white/50 hover:text-white/80">
+            Back to the card
+          </button>
+        )}
       </div>
     </div>
   );
