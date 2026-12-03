@@ -35,7 +35,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     patch.text = text;
   }
 
-  const updated = updatePrompt(id, patch);
+  const updated = await updatePrompt(id, patch);
   if (!updated) return Response.json({ error: "Not found" }, { status: 404 });
   return Response.json({ prompt: updated });
 }
@@ -44,6 +44,6 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if (!(await isAdmin())) return unauthorized();
   const id = await parseId(ctx);
   if (!id) return Response.json({ error: "Bad id" }, { status: 400 });
-  if (!deletePrompt(id)) return Response.json({ error: "Not found" }, { status: 404 });
+  if (!(await deletePrompt(id))) return Response.json({ error: "Not found" }, { status: 404 });
   return new Response(null, { status: 204 });
 }

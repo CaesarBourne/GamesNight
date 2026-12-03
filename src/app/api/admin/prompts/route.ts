@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Nothing to add" }, { status: 400 });
   }
 
-  const prompts = addPrompts(
+  const prompts = await addPrompts(
     game,
     {
       kind,

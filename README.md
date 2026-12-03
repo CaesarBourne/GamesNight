@@ -30,8 +30,8 @@ npm run build && npm start
 
 | Piece | Where |
 | --- | --- |
-| Database | SQLite via Node's built-in `node:sqlite` — file at `data/gamesnight.db` (override with `DATABASE_PATH`). Created + seeded on first request. |
-| Data access | `src/lib/db.ts`, `src/lib/repo.ts` |
+| Database | Postgres when `DATABASE_URL` is set (`src/lib/pg.ts`), else SQLite via `node:sqlite` at `data/gamesnight.db` (`src/lib/db.ts`, override with `DATABASE_PATH`). Created + seeded on first request. |
+| Data access | `src/lib/repo.ts` (picks the backend) |
 | API | `src/app/api/prompts/[game]` (public), `src/app/api/players`, `src/app/api/admin/*` (cookie-protected) |
 | Offline | `public/sw.js` caches pages, assets and game data; the game also mirrors data to `localStorage` |
 | Manifest/icons | `src/app/manifest.ts`, `public/icon*.png` |
@@ -46,6 +46,13 @@ npm run build && npm start
 
 ## Deploying
 
-SQLite needs a persistent disk, so host it somewhere with a volume (Fly.io, Railway, a VPS, Docker).
-Serverless hosts like Vercel won't keep the database file — swap `src/lib/db.ts` for a hosted DB
-(e.g. Turso/libSQL or Postgres) if you go that route. PWA install requires HTTPS.
+**Vercel + Supabase:** set these environment variables in Vercel, then redeploy:
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Supabase → Connect → **Transaction pooler** string (port `6543`), with your DB password filled in |
+| `ADMIN_PASSWORD` | your admin password |
+
+When `DATABASE_URL` is set the app uses Postgres (`src/lib/pg.ts`); tables are created and the deck is
+seeded automatically on the first request. Without it, it uses the local SQLite file — which needs a
+persistent disk, so that mode only suits local dev or a host with a volume. PWA install requires HTTPS.
