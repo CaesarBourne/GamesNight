@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Action, PublicState, Seat } from "@/games/higher-or-lower/engine";
 import { readLocal, writeLocal } from "@/lib/local-cache";
+import { fetchWithTimeout } from "@/lib/net";
 
 const POLL_MS = 1000;
 
@@ -54,10 +55,13 @@ export function useMatch(code: string) {
 
   useEffect(() => {
     let cancelled = false;
+    let inFlight = false;
     async function poll() {
+      if (inFlight) return; // a slow request is still out — don't stack more
+      inFlight = true;
       try {
         const t = pollToken(localRef.current);
-        const res = await fetch(`/api/hilo/${code}?v=${versionRef.current}`, {
+        const res = await fetchWithTimeout(`/api/hilo/${code}?v=${versionRef.current}`, {
           cache: "no-store",
           headers: t ? { "x-seat-token": t } : {},
         });
@@ -70,6 +74,8 @@ export function useMatch(code: string) {
         setStatus("live");
       } catch {
         if (!cancelled) setStatus("reconnecting");
+      } finally {
+        inFlight = false;
       }
     }
     (async () => {
@@ -91,7 +97,7 @@ export function useMatch(code: string) {
     async (action: Action, seat?: Seat): Promise<string | null> => {
       const t = seat ? tokensRef.current[seat] : (tokensRef.current.A ?? tokensRef.current.B);
       try {
-        const res = await fetch(`/api/hilo/${code}`, {
+        const res = await fetchWithTimeout(`/api/hilo/${code}`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(t ? { "x-seat-token": t } : {}) },
           body: JSON.stringify(action),

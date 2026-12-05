@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWithTimeout } from "./net";
+
 /**
  * Network-first JSON fetch that mirrors the last good response into
  * localStorage, so games keep working offline (on top of the service worker).
@@ -9,7 +11,7 @@ export async function fetchWithLocalCache<T>(
   key: string,
 ): Promise<{ data: T | null; offline: boolean }> {
   try {
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await fetchWithTimeout(url, { cache: "no-store" });
     if (!res.ok) throw new Error(String(res.status));
     const data = (await res.json()) as T;
     writeLocal(key, data);

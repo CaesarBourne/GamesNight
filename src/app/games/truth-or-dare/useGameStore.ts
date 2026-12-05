@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { normalize, type GameState } from "@/games/truth-or-dare/state";
 import { readLocal, writeLocal } from "@/lib/local-cache";
+import { fetchWithTimeout } from "@/lib/net";
 
 const GAME = "truth-or-dare";
 const POLL_MS = 1000;
@@ -70,9 +71,12 @@ export function useGameStore(room: string | null, onTransition: Transition) {
       };
     }
 
+    let inFlight = false;
     async function poll() {
+      if (inFlight) return; // a slow request is still out — don't stack more
+      inFlight = true;
       try {
-        const res = await fetch(`/api/rooms/${room}?v=${versionRef.current}`, { cache: "no-store" });
+        const res = await fetchWithTimeout(`/api/rooms/${room}?v=${versionRef.current}`, { cache: "no-store" });
         if (cancelled) return;
         if (res.status === 404) return setStatus("missing");
         if (!res.ok) throw new Error(String(res.status));
@@ -87,6 +91,8 @@ export function useGameStore(room: string | null, onTransition: Transition) {
         }
       } catch {
         if (!cancelled) setStatus("reconnecting");
+      } finally {
+        inFlight = false;
       }
     }
     poll();
@@ -104,7 +110,7 @@ export function useGameStore(room: string | null, onTransition: Transition) {
       try {
         let next = first;
         for (let tries = 0; tries < 4; tries++) {
-          const res = await fetch(`/api/rooms/${room}`, {
+          const res = await fetchWithTimeout(`/api/rooms/${room}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ state: next, baseVersion: versionRef.current }),

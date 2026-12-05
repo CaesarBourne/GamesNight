@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { GameState } from "@/games/truth-or-dare/state";
 import { InviteSheet } from "@/components/InviteSheet";
+import { fetchWithTimeout, go, useBusy } from "@/lib/net";
 import type { RoomStatus } from "./useGameStore";
 
 const GAME = "truth-or-dare";
@@ -13,21 +14,21 @@ const roomPath = (code: string) => `/games/${GAME}/room/${code}`;
 export function RoomPanel({ setup }: { setup: Pick<GameState, "players" | "mode" | "picker"> }) {
   const router = useRouter();
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   const [error, setError] = useState("");
 
   async function create() {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/rooms", {
+      const res = await fetchWithTimeout("/api/rooms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ game: GAME, state: setup }),
       });
       if (!res.ok) throw new Error();
       const { code } = await res.json();
-      router.push(`${roomPath(code)}?invite=1`);
+      go(router, `${roomPath(code)}?invite=1`);
     } catch {
       setError("Couldn't create a room — are you online?");
       setBusy(false);
@@ -37,7 +38,7 @@ export function RoomPanel({ setup }: { setup: Pick<GameState, "players" | "mode"
   function join(e: React.FormEvent) {
     e.preventDefault();
     const c = code.trim().toUpperCase();
-    if (c.length >= 4) router.push(roomPath(c));
+    if (c.length >= 4) go(router, roomPath(c));
   }
 
   return (

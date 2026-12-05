@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PRESETS, SHOT_CLOCKS, TIME_LIMITS, type Config } from "@/games/higher-or-lower/engine";
 import { readLocal, writeLocal } from "@/lib/local-cache";
+import { fetchWithTimeout, go, useBusy } from "@/lib/net";
 import { saveTokens } from "./useMatch";
 
 const field =
@@ -31,7 +32,7 @@ export function HiLoHome() {
   const [s, setS] = useState<Saved>(DEFAULTS);
   const [custom, setCustom] = useState(false);
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export function HiLoHome() {
     setBusy(true);
     writeLocal("hilo:setup", s);
     try {
-      const res = await fetch("/api/hilo", {
+      const res = await fetchWithTimeout("/api/hilo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -71,9 +72,10 @@ export function HiLoHome() {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Couldn't create the match.");
       saveTokens(body.code, { A: body.tokens.A, ...(body.tokens.B ? { B: body.tokens.B } : {}) });
-      router.push(`/games/higher-or-lower/m/${body.code}${s.where === "online" ? "?invite=1" : ""}`);
+      go(router, `/games/higher-or-lower/m/${body.code}${s.where === "online" ? "?invite=1" : ""}`);
     } catch (e) {
-      setError((e as Error).message || "Couldn't create the match — are you online?");
+      const err = e as Error;
+      setError(err.name === "AbortError" || !err.message ? "Couldn't create the match — check your connection and try again." : err.message);
       setBusy(false);
     }
   }
@@ -219,7 +221,7 @@ export function HiLoHome() {
         onSubmit={(e) => {
           e.preventDefault();
           const c = code.trim().toUpperCase();
-          if (c.length >= 4) router.push(`/games/higher-or-lower/m/${c}`);
+          if (c.length >= 4) go(router, `/games/higher-or-lower/m/${c}`);
         }}
         className="flex gap-2 border-t border-white/10 pt-5"
       >
