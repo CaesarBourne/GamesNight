@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { HiLoLogo } from "@/components/HiLoLogo";
+import { SoundToggle } from "@/components/SoundToggle";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PRESETS, SHOT_CLOCKS, TIME_LIMITS, type Config } from "@/games/higher-or-lower/engine";
@@ -82,8 +84,10 @@ export function HiLoHome() {
         <Link href="/" className="text-white/60 hover:text-white">
           ← Games
         </Link>
-        <h1 className="text-lg font-bold">🔢 Higher or Lower</h1>
-        <span className="w-16" />
+        <h1 className="flex items-center gap-1.5 text-lg font-bold">
+          <HiLoLogo className="size-6" /> Higher or Lower
+        </h1>
+        <SoundToggle />
       </header>
 
       <p className="-mt-2 text-center text-white/60">
@@ -208,7 +212,7 @@ export function HiLoHome() {
         disabled={busy}
         className="rounded-2xl bg-gradient-to-r from-cyan-500 to-violet-600 py-4 text-lg font-black shadow-lg shadow-cyan-900/40 transition hover:brightness-110 disabled:opacity-50"
       >
-        {busy ? "Setting up…" : s.where === "online" ? "Create match & invite 📲" : "Start on this phone 🔢"}
+        {busy ? "Setting up…" : s.where === "online" ? "Create match & invite 📲" : "Start on this phone ⚡"}
       </button>
 
       <form

@@ -5,11 +5,16 @@
  *   3. If it needs content (cards/questions), reuse the `prompts` table
  *      with `game = <slug>` — the admin panel and API already understand it.
  */
+import type { ComponentType } from "react";
+import { HiLoLogo } from "@/components/HiLoLogo";
+
 export type GameInfo = {
   slug: string;
   name: string;
   tagline: string;
   emoji: string;
+  /** Optional custom logo shown instead of the emoji. */
+  Logo?: ComponentType<{ className?: string }>;
   /** Whether the admin panel should offer content management for it. */
   hasPrompts: boolean;
 };
@@ -26,7 +31,8 @@ export const GAMES: GameInfo[] = [
     slug: "higher-or-lower",
     name: "Higher or Lower",
     tagline: "Guess their secret number in the fewest tries. Quick and tense.",
-    emoji: "🔢",
+    emoji: "⚡",
+    Logo: HiLoLogo,
     hasPrompts: false,
   },
 ];

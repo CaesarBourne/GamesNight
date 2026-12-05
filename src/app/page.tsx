@@ -18,7 +18,9 @@ export default function Home() {
               href={`/games/${game.slug}`}
               className="group flex h-full flex-col gap-3 rounded-3xl border border-white/10 bg-white/5 p-6 transition hover:-translate-y-0.5 hover:border-violet-400/50 hover:bg-white/10"
             >
-              <span className="text-5xl transition group-hover:scale-110">{game.emoji}</span>
+              <span className="text-5xl transition group-hover:scale-110">
+                {game.Logo ? <game.Logo className="size-12 drop-shadow-[0_4px_14px_rgba(34,211,238,0.35)]" /> : game.emoji}
+              </span>
               <span className="text-xl font-bold">{game.name}</span>
               <span className="text-sm text-white/60">{game.tagline}</span>
             </Link>

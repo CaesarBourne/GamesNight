@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { HiLoLogo } from "@/components/HiLoLogo";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { InviteSheet } from "@/components/InviteSheet";
+import { SoundToggle } from "@/components/SoundToggle";
+import { sfx } from "@/lib/sfx";
 import {
   other,
   type DuelGuess,
@@ -35,6 +38,8 @@ function bounds(min: number, max: number, guesses: Guess[]) {
 export function HiLoMatch({ code, invite = false }: { code: string; invite?: boolean }) {
   const { state, myTarget, mySecret, away, status, tokens, act, now } = useMatch(code);
   const [inviteOpen, setInviteOpen] = useState(invite);
+  const seatsHere: Seat[] = !state ? [] : state.local ? ["A", "B"] : tokens.A ? ["A"] : tokens.B ? ["B"] : [];
+  useHiLoSounds(state, seatsHere);
 
   if (status === "missing") {
     return (
@@ -106,6 +111,62 @@ export function HiLoMatch({ code, invite = false }: { code: string; invite?: boo
   );
 }
 
+/* ── sounds ────────────────────────────────────────────── */
+
+/**
+ * Plays a sound for each new move seen (yours or your opponent's, live):
+ * correct guess → success fanfare for the guesser (buzzer for the player whose
+ * number was cracked); wrong guess → beep; missed clock → buzzer for whoever missed.
+ * Nothing plays for moves that already existed when the page loaded.
+ */
+function useHiLoSounds(state: PublicState | null, seats: Seat[]) {
+  const prev = useRef<{ round: number; A: number; B: number; attack: number; turnKey: string } | null>(null);
+  const timeoutPlayed = useRef(new Set<string>());
+  const seatsKey = seats.join("");
+  useEffect(() => {
+    if (!state) return;
+    const mine = (s: Seat) => seatsKey.includes(s);
+    const watching = seatsKey === "";
+    const cur = {
+      round: state.round,
+      A: state.duel?.guesses.A.length ?? 0,
+      B: state.duel?.guesses.B.length ?? 0,
+      attack: state.guesses.length,
+      turnKey: `${state.round}-${state.turn}`,
+    };
+    const p = prev.current;
+    prev.current = cur;
+    if (!p || p.round !== cur.round) return; // first load, or a fresh round
+
+    if (state.duel) {
+      for (const x of ["A", "B"] as const) {
+        if (cur[x] <= p[x]) continue;
+        const g = state.duel.guesses[x][cur[x] - 1];
+        if (g.hint === "correct") (mine(x) || watching ? sfx.success : sfx.fail)();
+        else if (g.hint === "timeout") (mine(x) ? sfx.fail : sfx.beep)();
+        else sfx.beep();
+      }
+      return;
+    }
+    if (p.turnKey === cur.turnKey && cur.attack > p.attack) {
+      const g = state.guesses[cur.attack - 1];
+      if (g.hint === "correct") (mine(state.guesser) || watching ? sfx.success : sfx.fail)();
+      else sfx.beep();
+    } else if (
+      p.turnKey === cur.turnKey &&
+      cur.attack === p.attack &&
+      state.lastTurn?.reason === "timeout" &&
+      (state.phase === "turn-over" || state.phase === "round-over" || state.phase === "match-over")
+    ) {
+      // Time Attack clock ran out (fires once: the next poll sees the same counts).
+      if (!timeoutPlayed.current.has(cur.turnKey)) {
+        timeoutPlayed.current.add(cur.turnKey);
+        (mine(state.lastTurn.guesser) ? sfx.fail : sfx.success)();
+      }
+    }
+  }, [state, seatsKey]);
+}
+
 /* ── layout bits ───────────────────────────────────────── */
 
 function Frame({ children }: { children: React.ReactNode }) {
@@ -115,8 +176,10 @@ function Frame({ children }: { children: React.ReactNode }) {
         <Link href="/games/higher-or-lower" className="text-white/60 hover:text-white">
           ← Back
         </Link>
-        <h1 className="text-lg font-bold">🔢 Higher or Lower</h1>
-        <span className="w-12" />
+        <h1 className="flex items-center gap-1.5 text-lg font-bold">
+          <HiLoLogo className="size-6" /> Higher or Lower
+        </h1>
+        <SoundToggle />
       </header>
       {children}
     </main>
@@ -262,7 +325,7 @@ function Lobby({ state, hasSeat, act, onInvite }: StageProps) {
         setError((await act({ type: "join", name })) ?? "");
       }}
     >
-      <p className="text-5xl">🔢</p>
+      <HiLoLogo className="mx-auto size-16" />
       <p className="text-xl font-bold">{state.names.A} challenged you!</p>
       <p className="text-white/50">
         {state.config.mode === "duel" ? "⚔️ Duel" : "⏱️ Time Attack"} · {state.config.min}–

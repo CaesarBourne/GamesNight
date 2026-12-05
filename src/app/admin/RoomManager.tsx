@@ -146,7 +146,7 @@ export function RoomManager() {
                   {live ? "active" : r.phase === "play" ? "in game" : r.phase}
                 </span>
                 <span className="text-xs text-white/50">
-                  {r.game === "higher-or-lower" ? "🔢 " : "🎲 "}last used {ago(r.updatedAt, loadedAt)} · created {ago(r.createdAt, loadedAt)}
+                  {r.game === "higher-or-lower" ? "⚡ " : "🎲 "}last used {ago(r.updatedAt, loadedAt)} · created {ago(r.createdAt, loadedAt)}
                 </span>
                 <button
                   onClick={() => remove(r.code)}
