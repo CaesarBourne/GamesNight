@@ -1,10 +1,11 @@
 /* Games Night service worker — offline caching.
  * Bump VERSION to force clients to drop old caches. */
-const VERSION = "v3";
+const VERSION = "v4";
 const CACHE = `gamesnight-${VERSION}`;
 const PRECACHE = [
   "/",
   "/games/truth-or-dare",
+  "/games/higher-or-lower",
   "/manifest.webmanifest",
   "/icon.svg",
   "/icon-192.png",
@@ -66,7 +67,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/api/admin") ||
     url.pathname.startsWith("/admin") ||
-    url.pathname.startsWith("/api/rooms")
+    url.pathname.startsWith("/api/rooms") ||
+    url.pathname.startsWith("/api/hilo")
   )
     return;
 

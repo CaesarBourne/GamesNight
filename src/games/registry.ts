@@ -22,6 +22,13 @@ export const GAMES: GameInfo[] = [
     emoji: "🎲",
     hasPrompts: true,
   },
+  {
+    slug: "higher-or-lower",
+    name: "Higher or Lower",
+    tagline: "Guess their secret number in the fewest tries. Quick and tense.",
+    emoji: "🔢",
+    hasPrompts: false,
+  },
 ];
 
 export function getGame(slug: string): GameInfo | undefined {
