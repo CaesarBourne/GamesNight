@@ -1,6 +1,6 @@
 /* Games Night service worker — offline caching.
  * Bump VERSION to force clients to drop old caches. */
-const VERSION = "v4";
+const VERSION = "v5";
 const CACHE = `gamesnight-${VERSION}`;
 const PRECACHE = [
   "/",
@@ -31,10 +31,17 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/** Network fetch that gives up after `ms`, so a stalled connection can't hang a page change. */
+function fetchWithTimeout(request, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(request, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(request);
+    const response = await fetchWithTimeout(request, 8000);
     if (response.ok) cache.put(request, response.clone());
     return response;
   } catch (err) {
@@ -68,7 +75,9 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/api/admin") ||
     url.pathname.startsWith("/admin") ||
     url.pathname.startsWith("/api/rooms") ||
-    url.pathname.startsWith("/api/hilo")
+    url.pathname.startsWith("/api/hilo") ||
+    // Live match / room pages are unique per code — always straight from the network.
+    /^\/games\/[^/]+\/(m|room)\//.test(url.pathname)
   )
     return;
 
