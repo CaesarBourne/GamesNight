@@ -19,7 +19,9 @@ import {
   type Mode,
 } from "@/games/truth-or-dare/state";
 import type { Kind, Prompt } from "@/games/truth-or-dare/types";
+import { SoundToggle } from "@/components/SoundToggle";
 import { fetchWithLocalCache } from "@/lib/local-cache";
+import { sfx } from "@/lib/sfx";
 import { Hourglass } from "./Hourglass";
 import { PlayerWheel, makeBurst, type Burst } from "./PlayerWheel";
 import {
@@ -64,15 +66,30 @@ export function TruthOrDare({ room = null, invite = false }: { room?: string | n
   const [burst, setBurst] = useState<Burst | null>(null);
   const [expired, setExpired] = useState<number | null>(null); // card id whose time ran out
   const pickTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const heardCard = useRef<number | null>(null); // last card whose reveal sound played
+  const nowRef = useRef<() => number>(Date.now); // shared clock, set once the store exists
 
   function clearPickTimers() {
     pickTimers.current.forEach(clearTimeout);
     pickTimers.current = [];
   }
 
-  /** Start the right animations whenever the shared state moves on. */
+  /** Start the right animations (and sounds) whenever the shared state moves on. */
   const onTransition: Transition = (prev, next) => {
     const initial = prev === null;
+    if (initial) heardCard.current = next.card?.id ?? null; // joining: don't replay sounds
+
+    if (!initial && next.phase === "play" && prev.phase === "play") {
+      // Pass (before time ran out) → failure buzzer. A timeout plays the alarm from the hourglass.
+      if (next.card && next.shot?.cardId === next.card.id && prev.shot?.cardId !== next.card.id) {
+        if (nowRef.current() < next.card.deadline - 1000) sfx.fail();
+      }
+      // Turn finished: "Done" → success, shot taken → clink.
+      if (next.spin?.id !== prev.spin?.id && prev.card) {
+        if (prev.shot) sfx.clink();
+        else sfx.success();
+      }
+    }
 
     if (next.spin && next.spin.id !== prev?.spin?.id) {
       const { id, target } = next.spin;
@@ -89,6 +106,7 @@ export function TruthOrDare({ room = null, invite = false }: { room?: string | n
         const land = () => {
           setLanded(id);
           setBurst(makeBurst());
+          sfx.ding();
         };
         if (next.picker === "wheel") {
           wheel.spin(n, target, land);
@@ -115,6 +133,20 @@ export function TruthOrDare({ room = null, invite = false }: { room?: string | n
   };
 
   const { state, status, update, now } = useGameStore(room, onTransition);
+  useEffect(() => {
+    nowRef.current = now;
+  }, [now]);
+
+  // Swoosh when a new truth/dare card flips in (after any "let fate decide" spin).
+  const revealId =
+    state?.phase === "play" && state.card && (state.card.viaSpin === null || (kindDone ?? -1) >= state.card.viaSpin)
+      ? state.card.id
+      : null;
+  useEffect(() => {
+    if (revealId === null || revealId === heardCard.current) return;
+    heardCard.current = revealId;
+    sfx.reveal();
+  }, [revealId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -390,6 +422,8 @@ export function TruthOrDare({ room = null, invite = false }: { room?: string | n
                 now={now}
                 paused={shotOpen}
                 onExpire={() => {
+                  // Only alarm when it runs out live (not when re-joining a stale card or mid-shot).
+                  if (!shotOpen && now() - card.deadline < 2000) sfx.alarm();
                   setExpired(card.id);
                   update((st) => (st.card?.id === card.id ? openShot(st) : st));
                 }}
@@ -439,7 +473,10 @@ function Shell({
           ← Games
         </Link>
         <h1 className="text-lg font-bold">🎲 Truth or Dare</h1>
-        {action ?? <span className="w-16" />}
+        <div className="flex items-center gap-2">
+          <SoundToggle />
+          {action}
+        </div>
       </header>
       {offline && (
         <p className="rounded-xl bg-amber-500/15 px-4 py-2 text-center text-sm text-amber-200">
