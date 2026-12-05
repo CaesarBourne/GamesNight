@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { sfx } from "@/lib/sfx";
 
 /**
  * Sand-timer for the current card. Sand drains from the top bulb into the
@@ -23,8 +24,11 @@ export function Hourglass({
   const [left, setLeft] = useState(() => Math.max(0, deadline - now()));
   const fired = useRef(false);
   const expireRef = useRef(onExpire);
+  const pausedRef = useRef(paused);
+  const lastTick = useRef<number | null>(null);
   useEffect(() => {
     expireRef.current = onExpire;
+    pausedRef.current = paused;
   });
 
   useEffect(() => {
@@ -32,6 +36,10 @@ export function Hourglass({
     const tick = () => {
       const ms = Math.max(0, deadline - now());
       setLeft(ms);
+      // Tick-tock for the last 5 seconds.
+      const sec = Math.ceil(ms / 1000);
+      if (ms > 0 && sec <= 5 && sec !== lastTick.current && !pausedRef.current) sfx.tick();
+      lastTick.current = sec;
       if (ms === 0 && !fired.current) {
         fired.current = true;
         expireRef.current();
