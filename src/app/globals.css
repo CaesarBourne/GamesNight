@@ -501,3 +501,64 @@ body {
     animation: none;
   }
 }
+
+/* ── Higher or Lower ──────────────────────────────────── */
+.hilo-slam {
+  animation: hilo-slam 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes hilo-slam {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hilo-up {
+  animation: hilo-up 0.8s ease-in-out infinite;
+}
+@keyframes hilo-up {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.hilo-down {
+  animation: hilo-down 0.8s ease-in-out infinite;
+}
+@keyframes hilo-down {
+  50% {
+    transform: translateY(10px);
+  }
+}
+.hilo-shake {
+  animation: hilo-shake 0.4s ease-in-out;
+}
+@keyframes hilo-shake {
+  20%,
+  60% {
+    transform: translateX(-10px);
+  }
+  40%,
+  80% {
+    transform: translateX(10px);
+  }
+}
+.hilo-pulse {
+  animation: hilo-pulse 1.6s ease-in-out infinite;
+}
+@keyframes hilo-pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hilo-slam,
+  .hilo-up,
+  .hilo-down,
+  .hilo-shake,
+  .hilo-pulse {
+    animation: none;
+  }
+}

@@ -11,7 +11,7 @@ const DB_PATH =
 
 // Reuse one connection across hot reloads in dev. Bump SCHEMA_VERSION when
 // init() changes so a running dev server re-applies migrations on reload.
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 const globalForDb = globalThis as unknown as {
   __gamesNightDb?: DatabaseSync;
   __gamesNightSchema?: number;
@@ -86,6 +86,18 @@ function init(db: DatabaseSync) {
       game       TEXT NOT NULL,
       state      TEXT NOT NULL,
       version    INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS matches (
+      code       TEXT PRIMARY KEY,
+      game       TEXT NOT NULL,
+      state      TEXT NOT NULL,
+      secret     TEXT NOT NULL,
+      version    INTEGER NOT NULL DEFAULT 1,
+      seen_a     INTEGER NOT NULL DEFAULT 0,
+      seen_b     INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );

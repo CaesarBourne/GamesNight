@@ -181,11 +181,12 @@ export async function updateRoom(
   return row?.version ?? null;
 }
 
-/* ── Room admin ───────────────────────────────────────── */
+/* ── Room admin (covers shared rooms and server-run matches) ───────── */
 
 export type RoomSummary = {
   code: string;
   game: string;
+  href: string;
   players: string[];
   phase: string;
   version: number;
@@ -193,25 +194,31 @@ export type RoomSummary = {
   updatedAt: string;
 };
 
-type RoomRow = Room & { created_at: string | Date; updated_at: string | Date };
+type AnyRoomRow = { code: string; game: string; state: string; version: number; created_at: string | Date; updated_at: string | Date };
 
 // SQLite stores "YYYY-MM-DD HH:MM:SS" (UTC); Postgres returns Dates.
 const iso = (v: string | Date) =>
   v instanceof Date ? v.toISOString() : new Date(v.replace(" ", "T") + "Z").toISOString();
 
-function summarize(r: RoomRow): RoomSummary {
+function summarize(r: AnyRoomRow, kind: "room" | "match"): RoomSummary {
   let players: string[] = [];
   let phase = "setup";
   try {
     const s = JSON.parse(r.state);
-    if (Array.isArray(s.players)) players = s.players.filter((p: unknown) => typeof p === "string");
-    if (s.phase === "play") phase = "play";
+    if (kind === "room") {
+      if (Array.isArray(s.players)) players = s.players.filter((p: unknown) => typeof p === "string");
+      if (s.phase === "play") phase = "play";
+    } else {
+      players = [s.names?.A, s.names?.B].filter((p): p is string => typeof p === "string");
+      phase = s.phase === "lobby" ? "setup" : s.phase === "match-over" ? "finished" : "play";
+    }
   } catch {
     /* unreadable state — still listable/deletable */
   }
   return {
     code: r.code,
     game: r.game,
+    href: `/games/${r.game}/${kind === "room" ? "room" : "m"}/${r.code}`,
     players,
     phase,
     version: Number(r.version),
@@ -221,34 +228,140 @@ function summarize(r: RoomRow): RoomSummary {
 }
 
 export async function listRooms(): Promise<RoomSummary[]> {
+  let rooms: AnyRoomRow[];
+  let matches: AnyRoomRow[];
   if (isPostgres()) {
     const sql = await pg();
-    const rows = await sql<RoomRow[]>`SELECT * FROM rooms ORDER BY updated_at DESC LIMIT 500`;
-    return rows.map(summarize);
+    rooms = await sql<AnyRoomRow[]>`
+      SELECT code, game, state, version, created_at, updated_at FROM rooms ORDER BY updated_at DESC LIMIT 500`;
+    matches = await sql<AnyRoomRow[]>`
+      SELECT code, game, state, version, created_at, updated_at FROM matches ORDER BY updated_at DESC LIMIT 500`;
+  } else {
+    const db = await sqlite();
+    rooms = db
+      .prepare("SELECT code, game, state, version, created_at, updated_at FROM rooms ORDER BY updated_at DESC LIMIT 500")
+      .all() as AnyRoomRow[];
+    matches = db
+      .prepare("SELECT code, game, state, version, created_at, updated_at FROM matches ORDER BY updated_at DESC LIMIT 500")
+      .all() as AnyRoomRow[];
   }
-  const rows = (await sqlite())
-    .prepare("SELECT * FROM rooms ORDER BY updated_at DESC LIMIT 500")
-    .all() as RoomRow[];
-  return rows.map(summarize);
+  return [...rooms.map((r) => summarize(r, "room")), ...matches.map((r) => summarize(r, "match"))].sort(
+    (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+  );
 }
 
 export async function deleteRoom(code: string): Promise<boolean> {
   if (isPostgres()) {
     const sql = await pg();
-    return (await sql`DELETE FROM rooms WHERE code = ${code}`).count > 0;
+    const a = (await sql`DELETE FROM rooms WHERE code = ${code}`).count;
+    const b = (await sql`DELETE FROM matches WHERE code = ${code}`).count;
+    return a + b > 0;
   }
-  return Number((await sqlite()).prepare("DELETE FROM rooms WHERE code = ?").run(code).changes) > 0;
+  const db = await sqlite();
+  const a = Number(db.prepare("DELETE FROM rooms WHERE code = ?").run(code).changes);
+  const b = Number(db.prepare("DELETE FROM matches WHERE code = ?").run(code).changes);
+  return a + b > 0;
 }
 
-/** Delete rooms nobody has played in for `days` days. Returns how many went. */
+/** Delete rooms/matches nobody has played in for `days` days. Returns how many went. */
 export async function deleteIdleRooms(days: number): Promise<number> {
   if (isPostgres()) {
     const sql = await pg();
-    return (await sql`DELETE FROM rooms WHERE updated_at < now() - make_interval(days => ${days})`).count;
+    const a = (await sql`DELETE FROM rooms WHERE updated_at < now() - make_interval(days => ${days})`).count;
+    const b = (await sql`DELETE FROM matches WHERE updated_at < now() - make_interval(days => ${days})`).count;
+    return a + b;
   }
-  return Number(
-    (await sqlite())
-      .prepare("DELETE FROM rooms WHERE updated_at < datetime('now', ?)")
-      .run(`-${days} days`).changes,
-  );
+  const db = await sqlite();
+  const cutoff = `-${days} days`;
+  const a = Number(db.prepare("DELETE FROM rooms WHERE updated_at < datetime('now', ?)").run(cutoff).changes);
+  const b = Number(db.prepare("DELETE FROM matches WHERE updated_at < datetime('now', ?)").run(cutoff).changes);
+  return a + b;
+}
+
+/* ── Server-authoritative matches (e.g. Higher or Lower) ─────────────
+ * Like rooms, but with a private `secret` column that the API never sends
+ * to browsers, and per-seat "last seen" times for disconnect handling. */
+
+export type Match = {
+  code: string;
+  game: string;
+  state: string;
+  secret: string;
+  version: number;
+  seen_a: number;
+  seen_b: number;
+};
+
+export async function createMatch(game: string, state: string, secret: string): Promise<Match> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = newCode();
+    if (isPostgres()) {
+      const sql = await pg();
+      const rows = await sql<Match[]>`
+        INSERT INTO matches (code, game, state, secret) VALUES (${code}, ${game}, ${state}, ${secret})
+        ON CONFLICT (code) DO NOTHING
+        RETURNING code, game, state, secret, version, seen_a, seen_b`;
+      if (rows[0]) return rows[0];
+    } else {
+      const row = (await sqlite())
+        .prepare(
+          `INSERT INTO matches (code, game, state, secret) VALUES (?, ?, ?, ?)
+           ON CONFLICT (code) DO NOTHING
+           RETURNING code, game, state, secret, version, seen_a, seen_b`,
+        )
+        .get(code, game, state, secret) as Match | undefined;
+      if (row) return row;
+    }
+  }
+  throw new Error("Could not allocate a match code");
+}
+
+export async function getMatch(code: string): Promise<Match | null> {
+  let row: Match | undefined;
+  if (isPostgres()) {
+    const sql = await pg();
+    [row] = await sql<Match[]>`
+      SELECT code, game, state, secret, version, seen_a, seen_b FROM matches WHERE code = ${code}`;
+  } else {
+    row = (await sqlite())
+      .prepare("SELECT code, game, state, secret, version, seen_a, seen_b FROM matches WHERE code = ?")
+      .get(code) as Match | undefined;
+  }
+  return row ? { ...row, version: Number(row.version), seen_a: Number(row.seen_a), seen_b: Number(row.seen_b) } : null;
+}
+
+/** Compare-and-swap write: only lands if the match is still at `baseVersion`. */
+export async function saveMatch(
+  code: string,
+  state: string,
+  secret: string,
+  baseVersion: number,
+): Promise<number | null> {
+  if (isPostgres()) {
+    const sql = await pg();
+    const rows = await sql<{ version: number }[]>`
+      UPDATE matches SET state = ${state}, secret = ${secret}, version = version + 1, updated_at = now()
+      WHERE code = ${code} AND version = ${baseVersion} RETURNING version`;
+    return rows[0] ? Number(rows[0].version) : null;
+  }
+  const row = (await sqlite())
+    .prepare(
+      `UPDATE matches SET state = ?, secret = ?, version = version + 1, updated_at = datetime('now')
+       WHERE code = ? AND version = ? RETURNING version`,
+    )
+    .get(state, secret, code, baseVersion) as { version: number } | undefined;
+  return row ? Number(row.version) : null;
+}
+
+/** Record that a seat's phone is still connected (doesn't bump the version). */
+export async function touchMatchSeat(code: string, seat: "A" | "B", at: number): Promise<void> {
+  if (isPostgres()) {
+    const sql = await pg();
+    if (seat === "A") await sql`UPDATE matches SET seen_a = ${at} WHERE code = ${code}`;
+    else await sql`UPDATE matches SET seen_b = ${at} WHERE code = ${code}`;
+    return;
+  }
+  (await sqlite())
+    .prepare(`UPDATE matches SET ${seat === "A" ? "seen_a" : "seen_b"} = ? WHERE code = ?`)
+    .run(at, code);
 }

@@ -25,6 +25,13 @@ npm run build && npm start
   (`/games/truth-or-dare/room/<CODE>`). Names, settings and the whole game are stored in the `rooms`
   table and every phone polls `/api/rooms/<CODE>` once a second; writes use a version number so two
   phones tapping at once can't overwrite each other. Animations play locally on each phone.
+- **Higher or Lower:** `/games/higher-or-lower` — two phones (QR/link/code) or pass-and-play on one.
+  Modes: **Duel** (default — both hide a number, alternate one guess each with a shot clock; if the
+  first guesser cracks it the other gets one last shot to tie) and **Time Attack** (take turns
+  hunting; fewest guesses wins, time breaks ties).
+  The server runs the game (`src/games/higher-or-lower/engine.ts`, `src/lib/hilo-server.ts`): the
+  secret lives in the `matches.secret` column and is never sent to the guesser; every action is
+  validated server-side and saved with a version check, so simultaneous taps can't clash.
 - **Deck:** the 281-card deck lives in `src/games/truth-or-dare/deck.ts` (emoji + category + level per
   card). It's imported once by the `pdf-deck-v1` seed batch (in both `src/lib/db.ts` and
   `src/lib/pg.ts`); to ship more cards in code, add a new batch with a new name to both.

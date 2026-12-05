@@ -66,6 +66,18 @@ async function init(sql: Sql) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
   await sql`
+    CREATE TABLE IF NOT EXISTS matches (
+      code       TEXT PRIMARY KEY,
+      game       TEXT NOT NULL,
+      state      TEXT NOT NULL,
+      secret     TEXT NOT NULL,
+      version    INTEGER NOT NULL DEFAULT 1,
+      seen_a     BIGINT NOT NULL DEFAULT 0,
+      seen_b     BIGINT NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`;
+  await sql`
     CREATE TABLE IF NOT EXISTS seed_batches (
       name       TEXT PRIMARY KEY,
       applied_at TIMESTAMPTZ NOT NULL DEFAULT now()

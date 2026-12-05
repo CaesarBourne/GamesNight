@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 type RoomSummary = {
   code: string;
   game: string;
+  href: string;
   players: string[];
   phase: string;
   version: number;
@@ -129,7 +130,7 @@ export function RoomManager() {
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-white/10 bg-white/5 p-3"
               >
                 <a
-                  href={`/games/${r.game}/room/${r.code}`}
+                  href={r.href}
                   target="_blank"
                   rel="noreferrer"
                   className="font-mono font-bold tracking-[0.2em] text-sky-300 hover:underline"
@@ -142,10 +143,10 @@ export function RoomManager() {
                     live ? "bg-emerald-500/20 text-emerald-300" : "bg-white/10 text-white/50"
                   }`}
                 >
-                  {live ? "active" : r.phase === "play" ? "in game" : "setup"}
+                  {live ? "active" : r.phase === "play" ? "in game" : r.phase}
                 </span>
                 <span className="text-xs text-white/50">
-                  last used {ago(r.updatedAt, loadedAt)} · created {ago(r.createdAt, loadedAt)}
+                  {r.game === "higher-or-lower" ? "🔢 " : "🎲 "}last used {ago(r.updatedAt, loadedAt)} · created {ago(r.createdAt, loadedAt)}
                 </span>
                 <button
                   onClick={() => remove(r.code)}
