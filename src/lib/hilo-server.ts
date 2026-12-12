@@ -11,8 +11,6 @@ import {
 } from "@/games/higher-or-lower/engine";
 import { getMatch, saveMatch, touchMatchSeat, type Match } from "@/lib/repo";
 
-/** A seat counts as disconnected after this long without polling. */
-export const OFFLINE_MS = 30_000;
 const TOUCH_EVERY_MS = 3_000;
 
 export const newToken = () => randomBytes(18).toString("base64url");
@@ -80,15 +78,6 @@ export async function act(code: string, token: string | null, action: Action) {
     const { pub, priv } = load(m);
     const seat = seatOf(priv, token);
     const now = Date.now();
-
-    if (action.type === "claim") {
-      if (!seat || pub.local) return { status: 400, body: { error: "Nothing to claim." } };
-      const seen = seat === "A" ? m.seen_b : m.seen_a;
-      if (seen && now - Number(seen) < OFFLINE_MS) {
-        return { status: 409, body: { error: "Your opponent is still connected." } };
-      }
-    }
-
     const out = applyAction(pub, priv, seat, action, now, newToken);
     if (!out.ok) return { status: 400, body: { error: out.error, ...view(m, pub, priv, seat, now) } };
 

@@ -16,7 +16,8 @@ import {
 } from "@/games/higher-or-lower/engine";
 import { useMatch, type MatchStatus } from "./useMatch";
 
-const OFFLINE_MS = 30_000;
+/** Show the "seems disconnected" note after this long without a poll. */
+const AWAY_MS = 10_000;
 const path = (code: string) => `/games/higher-or-lower/m/${code}`;
 
 const fmt = (ms: number) => {
@@ -92,7 +93,7 @@ export function HiLoMatch({ code, invite = false }: { code: string; invite?: boo
       )}
 
       {!local && me && state.phase !== "match-over" && state.phase !== "lobby" && (
-        <AwayBanner state={state} me={me} away={away} act={act} />
+        <AwayBanner state={state} me={me} away={away} />
       )}
 
       <Stage
@@ -237,30 +238,17 @@ function AwayBanner({
   state,
   me,
   away,
-  act,
 }: {
   state: PublicState;
   me: Seat;
   away: { A: number | null; B: number | null };
-  act: ReturnType<typeof useMatch>["act"];
 }) {
   const opp = other(me);
   const gone = away[opp];
-  if (gone === null || gone < 10_000) return null;
-  const canClaim = gone >= OFFLINE_MS;
+  if (gone === null || gone < AWAY_MS) return null;
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100">
-      <span className="flex-1">
-        ⚠️ {state.names[opp]} seems disconnected ({fmt(gone)}). The game will continue when they&apos;re back.
-      </span>
-      {canClaim && (
-        <button
-          onClick={() => confirm(`End the match and take the win because ${state.names[opp]} left?`) && act({ type: "claim" })}
-          className="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 font-bold text-black"
-        >
-          Claim win
-        </button>
-      )}
+    <div className="rounded-2xl border border-amber-300/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100">
+      ⚠️ {state.names[opp]} seems disconnected ({fmt(gone)}). The game will continue when they&apos;re back.
     </div>
   );
 }
@@ -407,26 +395,7 @@ function Setting({ state, controls, local, act }: StageProps) {
           {state.config.min} – {state.config.max.toLocaleString()}
         </span>
       </p>
-      <div className="relative w-full">
-        <input
-          type={show ? "text" : "password"}
-          inputMode="numeric"
-          autoComplete="off"
-          autoFocus
-          value={value}
-          onChange={(e) => setValue(e.target.value.replace(/[^\d-]/g, ""))}
-          placeholder="?"
-          className="w-full rounded-3xl border-2 border-white/15 bg-white/5 py-5 text-center font-mono text-6xl font-black tabular-nums outline-none focus:border-cyan-400"
-        />
-        <button
-          type="button"
-          onClick={() => setShow((x) => !x)}
-          className="absolute right-4 top-1/2 -translate-y-1/2 text-2xl opacity-60 hover:opacity-100"
-          aria-label={show ? "Hide number" : "Show number"}
-        >
-          {show ? "🙈" : "👁️"}
-        </button>
-      </div>
+      <SecretInput value={value} setValue={setValue} show={show} setShow={setShow} />
       {error && <p className="text-sm text-rose-300">{error}</p>}
       <button disabled={busy || value === ""} className="w-full rounded-2xl bg-gradient-to-r from-cyan-500 to-violet-600 py-4 text-lg font-black disabled:opacity-40">
         🔒 Lock it in
@@ -669,26 +638,7 @@ function DuelSetting({ state, controls, local, mySecret, act }: StageProps) {
         </span>
       </p>
       <p className="-mt-2 text-xs text-white/40">Tip: the middle is the first place they&apos;ll look.</p>
-      <div className="relative w-full">
-        <input
-          type={show ? "text" : "password"}
-          inputMode="numeric"
-          autoComplete="off"
-          autoFocus
-          value={value}
-          onChange={(e) => setValue(e.target.value.replace(/[^\d-]/g, ""))}
-          placeholder="?"
-          className="w-full rounded-3xl border-2 border-white/15 bg-white/5 py-5 text-center font-mono text-6xl font-black tabular-nums outline-none focus:border-cyan-400"
-        />
-        <button
-          type="button"
-          onClick={() => setShow((x) => !x)}
-          className="absolute right-4 top-1/2 -translate-y-1/2 text-2xl opacity-60 hover:opacity-100"
-          aria-label={show ? "Hide number" : "Show number"}
-        >
-          {show ? "🙈" : "👁️"}
-        </button>
-      </div>
+      <SecretInput value={value} setValue={setValue} show={show} setShow={setShow} />
       {error && <p className="text-sm text-rose-300">{error}</p>}
       <button
         disabled={busy || value === ""}
@@ -977,6 +927,61 @@ function DuelRoundOver({ state, controls, act, local }: StageProps) {
 }
 
 /* ── pieces ────────────────────────────────────────────── */
+
+/**
+ * Hidden number entry. A plain text input with the digits painted over by dots —
+ * NOT type="password", which makes browsers offer to save it as a login password.
+ */
+function SecretInput({
+  value,
+  setValue,
+  show,
+  setShow,
+}: {
+  value: string;
+  setValue: (v: string) => void;
+  show: boolean;
+  setShow: (f: (x: boolean) => boolean) => void;
+}) {
+  return (
+    <div className="relative w-full">
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        data-1p-ignore
+        data-lpignore="true"
+        data-form-type="other"
+        autoFocus
+        value={value}
+        onChange={(e) => setValue(e.target.value.replace(/[^\d-]/g, ""))}
+        placeholder="?"
+        aria-label="Secret number"
+        className={`w-full rounded-3xl border-2 border-white/15 bg-white/5 py-5 text-center font-mono text-6xl font-black tabular-nums outline-none caret-cyan-300 focus:border-cyan-400 ${
+          show ? "" : "text-transparent selection:bg-transparent"
+        }`}
+      />
+      {!show && value && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 grid place-items-center font-mono text-6xl font-black tracking-tight"
+        >
+          {"•".repeat(value.length)}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={() => setShow((x) => !x)}
+        className="absolute right-4 top-1/2 -translate-y-1/2 text-2xl opacity-60 hover:opacity-100"
+        aria-label={show ? "Hide number" : "Show number"}
+      >
+        {show ? "🙈" : "👁️"}
+      </button>
+    </div>
+  );
+}
 
 function HintBanner({ last, count, name, isGuesser }: { last?: Guess; count: number; name: string; isGuesser: boolean }) {
   if (!last) {
