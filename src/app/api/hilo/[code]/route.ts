@@ -4,7 +4,7 @@ import { act, poll, tokenFrom } from "@/lib/hilo-server";
 import { cleanCode } from "@/lib/room";
 
 type Ctx = RouteContext<"/api/hilo/[code]">;
-const ACTIONS = new Set(["join", "secret", "guess", "give-up", "next", "rematch", "resign", "claim"]);
+const ACTIONS = new Set(["join", "secret", "guess", "give-up", "next", "rematch", "resign"]);
 
 /** Polled by both phones. Send your seat token in `x-seat-token`; `?v=` skips unchanged state. */
 export async function GET(req: Request, ctx: Ctx) {

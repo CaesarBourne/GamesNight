@@ -109,8 +109,7 @@ export type Action =
   | { type: "give-up" }
   | { type: "next" }
   | { type: "rematch" }
-  | { type: "resign" }
-  | { type: "claim" }; // opponent disconnected → win (route checks presence)
+  | { type: "resign" };
 
 export type Outcome =
   | { ok: true; pub: PublicState; priv: PrivateState; token?: string }
@@ -482,11 +481,10 @@ export function applyAction(
       return { ok: true, pub: fresh, priv: { ...priv, target: null } };
     }
 
-    case "resign":
-    case "claim": {
+    case "resign": {
       if (pub.phase === "match-over") return fail("The match is already over.");
       if (!pub.names.B) return fail("Nobody has joined yet.");
-      const loser = action.type === "resign" ? seat : other(seat);
+      const loser = seat;
       return {
         ok: true,
         pub: {
