@@ -7,6 +7,7 @@
  */
 import type { ComponentType } from "react";
 import { HiLoLogo } from "@/components/HiLoLogo";
+import { PickLogo } from "@/components/PickLogo";
 
 export type GameInfo = {
   slug: string;
@@ -33,6 +34,14 @@ export const GAMES: GameInfo[] = [
     tagline: "Guess their secret number in the fewest tries. Quick and tense.",
     emoji: "⚡",
     Logo: HiLoLogo,
+    hasPrompts: false,
+  },
+  {
+    slug: "guess-my-pick",
+    name: "Guess My Pick",
+    tagline: "Mind-reading challenge: guess their secret celebrity or character with yes/no questions.",
+    emoji: "🔮",
+    Logo: PickLogo,
     hasPrompts: false,
   },
 ];

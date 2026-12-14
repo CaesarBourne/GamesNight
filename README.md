@@ -32,6 +32,13 @@ npm run build && npm start
   The server runs the game (`src/games/higher-or-lower/engine.ts`, `src/lib/hilo-server.ts`): the
   secret lives in the `matches.secret` column and is never sent to the guesser; every action is
   validated server-side and saved with a version check, so simultaneous taps can't clash.
+- **Guess My Pick:** `/games/guess-my-pick` — mind-reading game for two (two phones or pass-and-play).
+  Each player secretly picks a celebrity, fictional character or famous figure, then they take turns
+  asking yes/no questions (or guessing). Every turn uses one of your 10–30 turns and your last one must
+  be a guess; if the starter cracks it the other gets one last guess to tie. Guesses are auto-matched
+  (ignores case, accents, punctuation, small typos); anything else the picker confirms. Picks are kept in
+  `matches.secret` and only sent to their owner's phone (`src/games/guess-my-pick/engine.ts`,
+  `src/lib/pick-server.ts`); they become public when the round ends.
 - **Deck:** the 281-card deck lives in `src/games/truth-or-dare/deck.ts` (emoji + category + level per
   card). It's imported once by the `pdf-deck-v1` seed batch (in both `src/lib/db.ts` and
   `src/lib/pg.ts`); to ship more cards in code, add a new batch with a new name to both.

@@ -1,11 +1,12 @@
 /* Games Night service worker — offline caching.
  * Bump VERSION to force clients to drop old caches. */
-const VERSION = "v5";
+const VERSION = "v6";
 const CACHE = `gamesnight-${VERSION}`;
 const PRECACHE = [
   "/",
   "/games/truth-or-dare",
   "/games/higher-or-lower",
+  "/games/guess-my-pick",
   "/manifest.webmanifest",
   "/icon.svg",
   "/icon-192.png",
@@ -76,6 +77,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/admin") ||
     url.pathname.startsWith("/api/rooms") ||
     url.pathname.startsWith("/api/hilo") ||
+    url.pathname.startsWith("/api/pick") ||
     // Live match / room pages are unique per code — always straight from the network.
     /^\/games\/[^/]+\/(m|room)\//.test(url.pathname)
   )

@@ -42,7 +42,7 @@ export function view(m: Match, pub: PublicState, priv: PrivateState, seat: Seat 
 /** Load a match, settle any expired clock (saved), and note who's connected. */
 export async function poll(code: string, token: string | null, known?: number) {
   let m = await getMatch(code);
-  if (!m) return null;
+  if (!m || m.game !== "higher-or-lower") return null;
   let { pub, priv } = load(m);
   const now = Date.now();
   const seat = seatOf(priv, token);
@@ -74,7 +74,7 @@ export async function poll(code: string, token: string | null, known?: number) {
 export async function act(code: string, token: string | null, action: Action) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const m = await getMatch(code);
-    if (!m) return { status: 404, body: { error: "Match not found" } };
+    if (!m || m.game !== "higher-or-lower") return { status: 404, body: { error: "Match not found" } };
     const { pub, priv } = load(m);
     const seat = seatOf(priv, token);
     const now = Date.now();
