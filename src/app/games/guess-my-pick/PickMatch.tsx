@@ -8,6 +8,7 @@ import { SoundToggle } from "@/components/SoundToggle";
 import {
   ANSWERS,
   KINDS,
+  NOTE_MAX,
   other,
   turnsLeft,
   type Entry,
@@ -575,7 +576,12 @@ function LogLine({ e, state, me }: { e: Entry; state: PublicState; me: Seat | nu
           </>
         ) : (
           <>
-            {e.text} <b className="ml-1 whitespace-nowrap">{answerInfo(e.answer)?.emoji} {answerInfo(e.answer)?.label}</b>
+            {e.text}{" "}
+            {e.answer === "custom" ? (
+              <b className="ml-1">💬 {e.note}</b>
+            ) : (
+              <b className="ml-1 whitespace-nowrap">{answerInfo(e.answer)?.emoji} {answerInfo(e.answer)?.label}</b>
+            )}
           </>
         )}
       </div>
@@ -670,6 +676,13 @@ function AnswerPanel({ state, act }: StageProps) {
   const answerer = other(pending.by);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const send = async (answer: (typeof ANSWERS)[number]["id"] | "custom") => {
+    setBusy(true);
+    const err = await act(answer === "custom" ? { type: "answer", answer, note } : { type: "answer", answer }, answerer);
+    setBusy(false);
+    if (err) setError(err);
+  };
   return (
     <div className="flex flex-col gap-3 text-center">
       <p className="text-xs uppercase tracking-[0.3em] text-white/50">
@@ -681,12 +694,7 @@ function AnswerPanel({ state, act }: StageProps) {
           <button
             key={a.id}
             disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              const err = await act({ type: "answer", answer: a.id }, answerer);
-              setBusy(false);
-              if (err) setError(err);
-            }}
+            onClick={() => send(a.id)}
             className={`rounded-2xl py-4 text-lg font-black transition active:scale-95 disabled:opacity-50 ${
               a.id === "yes"
                 ? "bg-emerald-500"
@@ -699,6 +707,38 @@ function AnswerPanel({ state, act }: StageProps) {
           </button>
         ))}
       </div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (note.trim() && !busy) void send("custom");
+        }}
+      >
+        <div className="relative min-w-0 flex-1">
+          <input
+            value={note}
+            onChange={(e) => {
+              setNote(e.target.value);
+              setError("");
+            }}
+            placeholder="…or type your own answer"
+            maxLength={NOTE_MAX}
+            autoComplete="off"
+            className="w-full rounded-2xl border border-white/15 bg-white/5 py-3 pl-4 pr-12 text-sm outline-none focus:border-pink-400"
+          />
+          {note && (
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] tabular-nums text-white/40">
+              {NOTE_MAX - note.length}
+            </span>
+          )}
+        </div>
+        <button
+          disabled={busy || !note.trim()}
+          className="rounded-2xl bg-gradient-to-r from-pink-500 to-violet-600 px-4 text-sm font-black disabled:opacity-40"
+        >
+          Send
+        </button>
+      </form>
       {error && <p className="text-sm text-rose-300">{error}</p>}
     </div>
   );

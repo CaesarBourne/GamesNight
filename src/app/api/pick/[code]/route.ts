@@ -37,6 +37,7 @@ export async function POST(req: Request, ctx: Ctx) {
     text: str(raw.text),
     kind: str(raw.kind),
     answer: str(raw.answer),
+    note: str(raw.note),
     correct: raw.correct === true,
   } as Action;
   const { status, body } = await act(code, tokenFrom(req), action);
