@@ -1,6 +1,12 @@
 # Games Night 🎲
 
-A Next.js PWA for party & couple games. First game: **Truth or Dare** (Normal 😇 / Hot 🔥 / Mixed).
+A Next.js PWA for party & couple games:
+
+| Game | Path | Players |
+| --- | --- | --- |
+| 🎲 **Truth or Dare** (Normal 😇 / Hot 🔥 / Mixed) | `/games/truth-or-dare` | 2+ on one phone, or an online room |
+| ⚡ **Higher or Lower** (Duel / Time Attack) | `/games/higher-or-lower` | 2 — two phones or pass-and-play |
+| 🔮 **Guess My Pick** (mind-reading challenge) | `/games/guess-my-pick` | 2 — two phones or pass-and-play |
 
 ## Run it
 
@@ -18,7 +24,10 @@ npm run build && npm start
 
 - **Play:** `/games/truth-or-dare` — add player names (saved only in that browser, never on the server), pick a vibe. A roulette wheel spins to pick
   who's up; choose Truth/Dare (or "Let fate decide" to spin for it) and the card flips in.
-  "Pass" draws another; "Done" spins for the next player. Cards don't repeat until a pile runs out.
+  "Done" spins for the next player; "🥃 Pass" opens a full-screen shot animation and "Shot taken" moves on.
+  Cards don't repeat until a pile runs out.
+- **Picking who's next:** choose 🎡 wheel, 🎲 3D dice, 🍾 spin the bottle or 🎠 3D name carousel on the
+  setup screen (`src/app/games/truth-or-dare/Pickers.tsx`, `PlayerWheel.tsx`).
 - **Hourglass:** each card gets 60 seconds (`TURN_MS` in `src/games/truth-or-dare/state.ts`); when the
   sand runs out the Pass/shot screen opens automatically.
 - **Online rooms:** "Create a room" on the setup screen → share the QR code / link
@@ -39,6 +48,20 @@ npm run build && npm start
   (ignores case, accents, punctuation, small typos); anything else the picker confirms. Picks are kept in
   `matches.secret` and only sent to their owner's phone (`src/games/guess-my-pick/engine.ts`,
   `src/lib/pick-server.ts`); they become public when the round ends.
+- **Sounds:** synthesized with the Web Audio API in `src/lib/sfx.ts` — no audio files, works offline.
+  Every game has a 🔊/🔇 toggle (`src/components/SoundToggle.tsx`; the setting is per device, shared by
+  all games). Phones only play sound after the first tap on the page.
+  - Truth or Dare: ding when the picker lands, swoosh when a card flips in, buzzer on Pass, ticks in the
+    last 5 s of the hourglass then an alarm at time-up, fanfare on Done, glass clink on "Shot taken".
+  - Higher or Lower / Guess My Pick: fanfare for a correct guess, buzzer for the player who got cracked
+    or ran out of time, short beep for wrong guesses / answers, ding when something needs your answer.
+- **Inviting:** the invite sheet (`src/components/InviteSheet.tsx`) shows a QR code (`/api/qr?path=…`,
+  only accepts room/match join paths) and can **share the QR image + link** together through the
+  phone's share sheet, share the link only, or save the QR as an image (drawn in the browser with
+  `qrcode`).
+- **Flaky networks:** `src/lib/net.ts` gives every request a 10 s timeout (`fetchWithTimeout`), falls
+  back to a full page load if a navigation stalls (`go`), and resets "Setting up…/Creating…" buttons
+  when you come back to a screen (`useBusy`). Polls never stack up while one is still in flight.
 - **Deck:** the 281-card deck lives in `src/games/truth-or-dare/deck.ts` (emoji + category + level per
   card). It's imported once by the `pdf-deck-v1` seed batch (in both `src/lib/db.ts` and
   `src/lib/pg.ts`); to ship more cards in code, add a new batch with a new name to both.
@@ -52,8 +75,10 @@ npm run build && npm start
 | --- | --- |
 | Database | Postgres when `DATABASE_URL` is set (`src/lib/pg.ts`), else SQLite via `node:sqlite` at `data/gamesnight.db` (`src/lib/db.ts`, override with `DATABASE_PATH`). Created + seeded on first request. |
 | Data access | `src/lib/repo.ts` (picks the backend) |
-| API | `src/app/api/prompts/[game]` (public), `src/app/api/admin/*` (cookie-protected) |
-| Offline | `public/sw.js` caches pages, assets and game data; the game also mirrors data to `localStorage` |
+| API | `api/prompts/[game]` (cards), `api/rooms` + `api/rooms/[code]` (Truth or Dare rooms), `api/hilo` + `api/hilo/[code]` (Higher or Lower), `api/pick` + `api/pick/[code]` (Guess My Pick), `api/qr` (QR codes), `api/admin/*` (cookie-protected) |
+| Two-player matches | `matches` table: public `state` + private `secret` column, per-seat tokens (stored in the phone's `localStorage`), `seen_a`/`seen_b` for "seems disconnected". Game rules are pure functions in `src/games/<game>/engine.ts`; `src/lib/hilo-server.ts` / `pick-server.ts` load, validate and save with a version check (retrying on conflicts). Phones poll once a second. |
+| Offline | `public/sw.js` caches pages, assets and game data (8 s network timeout, never caches live rooms/matches or their APIs); the game also mirrors data to `localStorage` |
+| Admin | `/admin` (not linked from the home page): **Cards** tab for truths & dares, **Rooms** tab lists every room/match (⚡ / 🔮 / 🎲) with delete and "delete idle" |
 | Manifest/icons | `src/app/manifest.ts`, `public/icon*.png` |
 
 ## Adding a new game
@@ -63,6 +88,11 @@ npm run build && npm start
 3. Need cards/questions? Set `hasPrompts: true` and reuse the `prompts` table (`game = '<slug>'`);
    the admin panel and `/api/prompts/<slug>` work out of the box.
 4. Add `/games/<slug>` and `/api/prompts/<slug>` to `PRECACHE` in `public/sw.js` and bump `VERSION`.
+5. Two players with hidden secrets? Copy the Guess My Pick pattern: rules in
+   `src/games/<slug>/engine.ts` (`PublicState` / `PrivateState` / `applyAction`), a server file like
+   `src/lib/pick-server.ts` whose `view()` decides what each phone may see, routes under
+   `src/app/api/<name>/`, store matches with `createMatch("<slug>", …)`, and exclude `/api/<name>` from
+   caching in `public/sw.js`. Give the registry entry a `Logo` component for a custom home-screen icon.
 
 ## Deploying
 
