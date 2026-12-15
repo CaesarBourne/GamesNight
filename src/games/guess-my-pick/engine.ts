@@ -13,7 +13,8 @@
 
 export type Seat = "A" | "B";
 export type Kind = "celebrity" | "character" | "figure";
-export type Answer = "yes" | "no" | "sometimes" | "unknown";
+/** `custom` = the answerer typed their own short reply (in `note`). */
+export type Answer = "yes" | "no" | "sometimes" | "unknown" | "custom";
 export type Phase = "lobby" | "picking" | "playing" | "round-over" | "match-over";
 
 export type Config = {
@@ -25,7 +26,7 @@ export type Config = {
 };
 
 export type Entry =
-  | { by: Seat; type: "question"; text: string; answer: Answer }
+  | { by: Seat; type: "question"; text: string; answer: Answer; note?: string }
   | { by: Seat; type: "guess"; text: string; correct: boolean };
 
 export type Pending = { by: Seat; type: "question" | "guess"; text: string } | null;
@@ -75,7 +76,7 @@ export type Action =
   | { type: "join"; name: string }
   | { type: "pick"; text: string; kind: Kind }
   | { type: "ask"; text: string }
-  | { type: "answer"; answer: Answer }
+  | { type: "answer"; answer: Answer; note?: string }
   | { type: "guess"; text: string }
   | { type: "judge"; correct: boolean }
   | { type: "next" }
@@ -87,6 +88,8 @@ export type Outcome =
   | { ok: false; error: string };
 
 export const QUESTION_LIMITS = [10, 15, 20, 30];
+/** Max length of a typed-in answer. */
+export const NOTE_MAX = 30;
 export const KINDS: { id: Kind; label: string; emoji: string }[] = [
   { id: "celebrity", label: "Celebrity", emoji: "🌟" },
   { id: "character", label: "Fictional character", emoji: "🧙" },
@@ -354,6 +357,11 @@ export function applyAction(
       const p = pub.pending;
       if (pub.phase !== "playing" || !p || p.type !== "question") return fail("There's no question to answer.");
       if (p.by === seat) return fail(`${pub.names[opp]} has to answer that.`);
+      if (action.answer === "custom") {
+        const note = cleanText(action.note, NOTE_MAX);
+        if (!note) return fail("Type your answer.");
+        return afterTurn(pub, priv, p.by, { by: p.by, type: "question", text: p.text, answer: "custom", note });
+      }
       if (!ANSWERS.some((a) => a.id === action.answer)) return fail("Pick an answer.");
       return afterTurn(pub, priv, p.by, { by: p.by, type: "question", text: p.text, answer: action.answer });
     }

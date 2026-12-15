@@ -43,7 +43,8 @@ npm run build && npm start
   validated server-side and saved with a version check, so simultaneous taps can't clash.
 - **Guess My Pick:** `/games/guess-my-pick` — mind-reading game for two (two phones or pass-and-play).
   Each player secretly picks a celebrity, fictional character or famous figure, then they take turns
-  asking yes/no questions (or guessing). Every turn uses one of your 10–30 turns and your last one must
+  asking yes/no questions (or guessing). Answers are Yes / No / Sort of / Don't know, or a typed reply
+  of up to 30 characters (`NOTE_MAX` in the engine) for when none of those fit. Every turn uses one of your 10–30 turns and your last one must
   be a guess; if the starter cracks it the other gets one last guess to tie. Guesses are auto-matched
   (ignores case, accents, punctuation, small typos); anything else the picker confirms. Picks are kept in
   `matches.secret` and only sent to their owner's phone (`src/games/guess-my-pick/engine.ts`,
