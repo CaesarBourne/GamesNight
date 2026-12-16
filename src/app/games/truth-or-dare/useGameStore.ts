@@ -8,7 +8,8 @@ import { fetchWithTimeout } from "@/lib/net";
 const GAME = "truth-or-dare";
 const POLL_MS = 1000;
 
-export type Transition = (prev: GameState | null, next: GameState) => void;
+/** `remote`: the change came from another phone in the room (seen by polling). */
+export type Transition = (prev: GameState | null, next: GameState, remote: boolean) => void;
 export type RoomStatus = "local" | "connecting" | "live" | "reconnecting" | "missing";
 
 /**
@@ -33,7 +34,7 @@ export function useGameStore(room: string | null, onTransition: Transition) {
   });
 
   const commit = useCallback(
-    (next: GameState) => {
+    (next: GameState, remote = false) => {
       const prev = stateRef.current;
       stateRef.current = next;
       setState(next);
@@ -42,7 +43,7 @@ export function useGameStore(room: string | null, onTransition: Transition) {
         writeLocal(`mode:${GAME}`, next.mode);
         writeLocal("picker", next.picker);
       }
-      transitionRef.current(prev, next);
+      transitionRef.current(prev, next, remote);
     },
     [room],
   );
@@ -87,7 +88,7 @@ export function useGameStore(room: string | null, onTransition: Transition) {
         // Don't let a poll that raced our own write roll the screen back.
         if (body.state && pendingRef.current === 0 && body.version !== versionRef.current) {
           versionRef.current = body.version;
-          commit(normalize(body.state));
+          commit(normalize(body.state), true);
         }
       } catch {
         if (!cancelled) setStatus("reconnecting");

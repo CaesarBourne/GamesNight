@@ -18,6 +18,7 @@ import {
 } from "@/games/guess-my-pick/engine";
 import { IDEAS, QUICK_QUESTIONS } from "@/games/guess-my-pick/ideas";
 import { sfx } from "@/lib/sfx";
+import { useTurnAlert } from "@/lib/turn-alert";
 import { usePickMatch, type MatchStatus } from "./usePickMatch";
 
 const AWAY_MS = 10_000;
@@ -49,6 +50,7 @@ export function PickMatch({ code, invite = false }: { code: string; invite?: boo
   const [inviteOpen, setInviteOpen] = useState(invite);
   const seatsHere: Seat[] = !state ? [] : state.local ? ["A", "B"] : tokens.A ? ["A"] : tokens.B ? ["B"] : [];
   usePickSounds(state, seatsHere);
+  useTurnAlert(pickTurnKey(state, state && !state.local ? (seatsHere[0] ?? null) : null));
 
   if (status === "missing") {
     return (
@@ -102,6 +104,15 @@ export function PickMatch({ code, invite = false }: { code: string; invite?: boo
 
 /* ── sounds ────────────────────────────────────────────── */
 
+/** What I (online) have to do right now — null while waiting on my opponent. */
+function pickTurnKey(state: PublicState | null, me: Seat | null): string | null {
+  if (!state || !me) return null;
+  if (state.phase === "picking") return state.ready[me] ? null : `${state.round}-pick`;
+  if (state.phase !== "playing") return null;
+  const actor: Seat = state.pending ? other(state.pending.by) : state.turn;
+  return actor === me ? `${state.round}-${state.log.length}-${state.pending ? "reply" : "turn"}` : null;
+}
+
 /** Ding for a new question/guess to deal with, beep for answers, fanfare/buzzer for guesses. */
 function usePickSounds(state: PublicState | null, seats: Seat[]) {
   const prev = useRef<{ round: number; rounds: number; log: number; pending: string } | null>(null);
@@ -118,9 +129,6 @@ function usePickSounds(state: PublicState | null, seats: Seat[]) {
     const p = prev.current;
     prev.current = cur;
     if (!p) return; // first load: no replays
-    // Something new for me to answer/judge (online — pass-and-play players are side by side).
-    if (state.pending && cur.pending !== p.pending && mine(other(state.pending.by)) && !state.local) sfx.ding();
-
     if (cur.rounds > p.rounds) {
       const r = state.rounds.at(-1);
       if (!r) return;

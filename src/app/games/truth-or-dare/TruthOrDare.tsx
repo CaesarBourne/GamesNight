@@ -22,6 +22,7 @@ import type { Kind, Prompt } from "@/games/truth-or-dare/types";
 import { SoundToggle } from "@/components/SoundToggle";
 import { fetchWithLocalCache } from "@/lib/local-cache";
 import { sfx } from "@/lib/sfx";
+import { alertTurn } from "@/lib/turn-alert";
 import { Hourglass } from "./Hourglass";
 import { PlayerWheel, makeBurst, type Burst } from "./PlayerWheel";
 import {
@@ -75,7 +76,7 @@ export function TruthOrDare({ room = null, invite = false }: { room?: string | n
   }
 
   /** Start the right animations (and sounds) whenever the shared state moves on. */
-  const onTransition: Transition = (prev, next) => {
+  const onTransition: Transition = (prev, next, remote) => {
     const initial = prev === null;
     if (initial) heardCard.current = next.card?.id ?? null; // joining: don't replay sounds
 
@@ -106,7 +107,9 @@ export function TruthOrDare({ room = null, invite = false }: { room?: string | n
         const land = () => {
           setLanded(id);
           setBurst(makeBurst());
-          sfx.ding();
+          // Another phone moved the game on: ring loudly so whoever was waiting looks up.
+          if (remote) alertTurn("🔔 Next turn!");
+          else sfx.ding();
         };
         if (next.picker === "wheel") {
           wheel.spin(n, target, land);

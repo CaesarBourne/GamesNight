@@ -52,6 +52,10 @@ npm run build && npm start
 - **Sounds:** synthesized with the Web Audio API in `src/lib/sfx.ts` — no audio files, works offline.
   Every game has a 🔊/🔇 toggle (`src/components/SoundToggle.tsx`; the setting is per device, shared by
   all games). Phones only play sound after the first tap on the page.
+- **"Your turn!" alert:** in online games, when your opponent's move hands the turn to you, your phone
+  plays a loud doorbell chime, vibrates (Android) and flashes the tab title if the app is in the
+  background (`src/lib/turn-alert.ts`). Your own moves never ring your phone. In Truth or Dare rooms
+  it rings on the other phones whenever someone moves the game on to the next player.
   - Truth or Dare: ding when the picker lands, swoosh when a card flips in, buzzer on Pass, ticks in the
     last 5 s of the hourglass then an alarm at time-up, fanfare on Done, glass clink on "Shot taken".
   - Higher or Lower / Guess My Pick: fanfare for a correct guess, buzzer for the player who got cracked
