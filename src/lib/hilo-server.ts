@@ -4,12 +4,18 @@ import {
   applyAction,
   seatOf,
   tick,
+  turnKey,
+  turnMessage,
   type Action,
   type PrivateState,
   type PublicState,
   type Seat,
 } from "@/games/higher-or-lower/engine";
-import { getMatch, saveMatch, touchMatchSeat, type Match } from "@/lib/repo";
+import { pushTurnChanges } from "@/lib/push-server";
+import { getMatch, saveMatch, touchMatchSeat, touchPushSub, type Match } from "@/lib/repo";
+
+const pushTurns = (code: string, before: PublicState, after: PublicState, mover: Seat | null) =>
+  pushTurnChanges({ game: "hilo", code, before, after, mover, key: turnKey, message: turnMessage, path: `/games/higher-or-lower/m/${code}` });
 
 const TOUCH_EVERY_MS = 3_000;
 
@@ -40,7 +46,7 @@ export function view(m: Match, pub: PublicState, priv: PrivateState, seat: Seat 
 }
 
 /** Load a match, settle any expired clock (saved), and note who's connected. */
-export async function poll(code: string, token: string | null, known?: number) {
+export async function poll(code: string, token: string | null, known?: number, pushId?: string | null) {
   let m = await getMatch(code);
   if (!m || m.game !== "higher-or-lower") return null;
   let { pub, priv } = load(m);
@@ -53,9 +59,11 @@ export async function poll(code: string, token: string | null, known?: number) {
     const state = JSON.stringify(ticked.pub);
     const secret = JSON.stringify(ticked.priv);
     const v = await saveMatch(code, state, secret, m.version);
+    if (v !== null) pushTurns(code, pub, ticked.pub, null); // the clock handed the turn over
     m = v !== null ? { ...m, version: v, state, secret } : ((await getMatch(code)) ?? m);
     ({ pub, priv } = load(m));
   }
+  if (seat && !pub.local && pushId) await touchPushSub(pushId, `hilo:${code}:${seat}`, now); // on screen: no push needed
   if (seat && !pub.local) {
     const seen = seat === "A" ? m.seen_a : m.seen_b;
     if (now - Number(seen) > TOUCH_EVERY_MS) {
@@ -84,6 +92,7 @@ export async function act(code: string, token: string | null, action: Action) {
     const v = await saveMatch(code, JSON.stringify(out.pub), JSON.stringify(out.priv), m.version);
     if (v === null) continue; // lost a race — retry on the fresh state
     const joinedSeat = out.token ? seatOf(out.priv, out.token) : seat;
+    pushTurns(code, pub, out.pub, joinedSeat);
     const saved = { ...m, version: v };
     return {
       status: 200,

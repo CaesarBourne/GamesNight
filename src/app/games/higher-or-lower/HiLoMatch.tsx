@@ -4,11 +4,13 @@ import Link from "next/link";
 import { HiLoLogo } from "@/components/HiLoLogo";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { InviteSheet } from "@/components/InviteSheet";
+import { PushToggle } from "@/components/PushToggle";
 import { SoundToggle } from "@/components/SoundToggle";
 import { sfx } from "@/lib/sfx";
 import { useTurnAlert } from "@/lib/turn-alert";
 import {
   other,
+  turnKey,
   type DuelGuess,
   type Guess,
   type PublicState,
@@ -42,7 +44,8 @@ export function HiLoMatch({ code, invite = false }: { code: string; invite?: boo
   const [inviteOpen, setInviteOpen] = useState(invite);
   const seatsHere: Seat[] = !state ? [] : state.local ? ["A", "B"] : tokens.A ? ["A"] : tokens.B ? ["B"] : [];
   useHiLoSounds(state, seatsHere);
-  useTurnAlert(hiloTurnKey(state, state && !state.local ? (seatsHere[0] ?? null) : null));
+  const alertSeat = state && !state.local ? (seatsHere[0] ?? null) : null;
+  useTurnAlert(state && alertSeat ? turnKey(state, alertSeat) : null);
 
   if (status === "missing") {
     return (
@@ -97,6 +100,9 @@ export function HiLoMatch({ code, invite = false }: { code: string; invite?: boo
       {!local && me && state.phase !== "match-over" && state.phase !== "lobby" && (
         <AwayBanner state={state} me={me} away={away} />
       )}
+      {!local && me && state.phase !== "match-over" && (
+        <PushToggle game="hilo" code={code} seat={me} seatToken={tokens[me] ?? null} />
+      )}
 
       <Stage
         state={state}
@@ -116,19 +122,6 @@ export function HiLoMatch({ code, invite = false }: { code: string; invite?: boo
 
 /* ── sounds ────────────────────────────────────────────── */
 
-/** What I (online) have to do right now — null while waiting on my opponent. */
-function hiloTurnKey(state: PublicState | null, me: Seat | null): string | null {
-  if (!state || !me) return null;
-  const d = state.duel;
-  if (d) {
-    if (state.phase === "setting") return d.ready[me] ? null : `${state.round}-set`;
-    if (state.phase !== "guessing") return null;
-    return d.turn === me ? `${state.round}-${d.guesses.A.length + d.guesses.B.length}` : null;
-  }
-  if (state.phase === "setting") return state.setter === me ? `${state.round}-${state.turn}-set` : null;
-  if (state.phase === "guessing") return state.guesser === me ? `${state.round}-${state.turn}-guess` : null;
-  return null;
-}
 
 /**
  * Plays a sound for each new move seen (yours or your opponent's, live):

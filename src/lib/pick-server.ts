@@ -2,13 +2,16 @@
 import {
   applyAction,
   seatOf,
+  turnKey,
+  turnMessage,
   type Action,
   type PrivateState,
   type PublicState,
   type Seat,
 } from "@/games/guess-my-pick/engine";
 import { newToken } from "@/lib/hilo-server";
-import { getMatch, saveMatch, touchMatchSeat, type Match } from "@/lib/repo";
+import { pushTurnChanges } from "@/lib/push-server";
+import { getMatch, saveMatch, touchMatchSeat, touchPushSub, type Match } from "@/lib/repo";
 
 const TOUCH_EVERY_MS = 3_000;
 
@@ -48,12 +51,13 @@ export function view(
 }
 
 /** Load a match for a polling phone and note that it's connected. */
-export async function poll(code: string, token: string | null, known?: number) {
+export async function poll(code: string, token: string | null, known?: number, pushId?: string | null) {
   let m = await getMatch(code);
   if (!m || m.game !== "guess-my-pick") return null;
   const { pub, priv } = load(m);
   const now = Date.now();
   const seat = seatOf(priv, token);
+  if (seat && !pub.local && pushId) await touchPushSub(pushId, `pick:${code}:${seat}`, now); // on screen: no push needed
   if (seat && !pub.local) {
     const seen = seat === "A" ? m.seen_a : m.seen_b;
     if (now - Number(seen) > TOUCH_EVERY_MS) {
@@ -91,6 +95,16 @@ export async function act(code: string, token: string | null, action: Action) {
     const v = await saveMatch(code, JSON.stringify(out.pub), JSON.stringify(out.priv), m.version);
     if (v === null) continue; // lost a race — retry on the fresh state
     const joinedSeat = out.token ? seatOf(out.priv, out.token) : seat;
+    pushTurnChanges({
+      game: "pick",
+      code,
+      before: pub,
+      after: out.pub,
+      mover: joinedSeat,
+      key: turnKey,
+      message: turnMessage,
+      path: `/games/guess-my-pick/m/${code}`,
+    });
     return {
       status: 200,
       body: {

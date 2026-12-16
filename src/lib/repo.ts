@@ -255,11 +255,13 @@ export async function deleteRoom(code: string): Promise<boolean> {
     const sql = await pg();
     const a = (await sql`DELETE FROM rooms WHERE code = ${code}`).count;
     const b = (await sql`DELETE FROM matches WHERE code = ${code}`).count;
+    await sql`DELETE FROM push_subs WHERE target LIKE ${`%:${code}%`}`;
     return a + b > 0;
   }
   const db = await sqlite();
   const a = Number(db.prepare("DELETE FROM rooms WHERE code = ?").run(code).changes);
   const b = Number(db.prepare("DELETE FROM matches WHERE code = ?").run(code).changes);
+  db.prepare("DELETE FROM push_subs WHERE target LIKE ?").run(`%:${code}%`);
   return a + b > 0;
 }
 
@@ -269,12 +271,14 @@ export async function deleteIdleRooms(days: number): Promise<number> {
     const sql = await pg();
     const a = (await sql`DELETE FROM rooms WHERE updated_at < now() - make_interval(days => ${days})`).count;
     const b = (await sql`DELETE FROM matches WHERE updated_at < now() - make_interval(days => ${days})`).count;
+    await sql`DELETE FROM push_subs WHERE created_at < now() - make_interval(days => ${days})`;
     return a + b;
   }
   const db = await sqlite();
   const cutoff = `-${days} days`;
   const a = Number(db.prepare("DELETE FROM rooms WHERE updated_at < datetime('now', ?)").run(cutoff).changes);
   const b = Number(db.prepare("DELETE FROM matches WHERE updated_at < datetime('now', ?)").run(cutoff).changes);
+  db.prepare("DELETE FROM push_subs WHERE created_at < datetime('now', ?)").run(cutoff);
   return a + b;
 }
 
@@ -364,4 +368,64 @@ export async function touchMatchSeat(code: string, seat: "A" | "B", at: number):
   (await sqlite())
     .prepare(`UPDATE matches SET ${seat === "A" ? "seen_a" : "seen_b"} = ? WHERE code = ?`)
     .run(at, code);
+}
+
+/* ── Push subscriptions (lock-screen "your turn" alerts) ─────────────
+ * One row per phone per seat/room. `target` is e.g. "hilo:ABC123:A",
+ * "pick:ABC123:B" or "room:ABC123". `seen_at` is when that phone last polled
+ * with the app on screen — while it's recent, no push is needed. */
+
+export type PushSub = { id: string; target: string; endpoint: string; p256dh: string; auth: string; seen_at: number };
+
+/** Save (or refresh) a subscription; returns its id. */
+export async function savePushSub(
+  id: string,
+  target: string,
+  sub: { endpoint: string; p256dh: string; auth: string },
+): Promise<string> {
+  if (isPostgres()) {
+    const sql = await pg();
+    const [row] = await sql<{ id: string }[]>`
+      INSERT INTO push_subs (id, target, endpoint, p256dh, auth)
+      VALUES (${id}, ${target}, ${sub.endpoint}, ${sub.p256dh}, ${sub.auth})
+      ON CONFLICT (target, endpoint) DO UPDATE SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth
+      RETURNING id`;
+    return row.id;
+  }
+  const row = (await sqlite())
+    .prepare(
+      `INSERT INTO push_subs (id, target, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (target, endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth
+       RETURNING id`,
+    )
+    .get(id, target, sub.endpoint, sub.p256dh, sub.auth) as { id: string };
+  return row.id;
+}
+
+export async function listPushSubs(target: string): Promise<PushSub[]> {
+  const rows = isPostgres()
+    ? await (await pg())<PushSub[]>`SELECT id, target, endpoint, p256dh, auth, seen_at FROM push_subs WHERE target = ${target}`
+    : ((await sqlite())
+        .prepare("SELECT id, target, endpoint, p256dh, auth, seen_at FROM push_subs WHERE target = ?")
+        .all(target) as PushSub[]);
+  return rows.map((r) => ({ ...r, seen_at: Number(r.seen_at) }));
+}
+
+/** This phone has the game on screen right now. Returns false if the id is unknown. */
+export async function touchPushSub(id: string, target: string, at: number): Promise<boolean> {
+  if (isPostgres()) {
+    const sql = await pg();
+    return (await sql`UPDATE push_subs SET seen_at = ${at} WHERE id = ${id} AND target = ${target}`).count > 0;
+  }
+  const res = (await sqlite()).prepare("UPDATE push_subs SET seen_at = ? WHERE id = ? AND target = ?").run(at, id, target);
+  return Number(res.changes) > 0;
+}
+
+export async function deletePushSub(id: string): Promise<void> {
+  if (isPostgres()) {
+    const sql = await pg();
+    await sql`DELETE FROM push_subs WHERE id = ${id}`;
+    return;
+  }
+  (await sqlite()).prepare("DELETE FROM push_subs WHERE id = ?").run(id);
 }

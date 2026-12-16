@@ -106,6 +106,18 @@ function init(db: DatabaseSync) {
       name       TEXT PRIMARY KEY,
       applied_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS push_subs (
+      id         TEXT PRIMARY KEY,
+      target     TEXT NOT NULL,
+      endpoint   TEXT NOT NULL,
+      p256dh     TEXT NOT NULL,
+      auth       TEXT NOT NULL,
+      seen_at    INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (target, endpoint)
+    );
+    CREATE INDEX IF NOT EXISTS push_subs_target_idx ON push_subs (target);
   `);
 
   addColumnIfMissing(

@@ -1,6 +1,6 @@
-/* Games Night service worker — offline caching.
+/* Games Night service worker — offline caching + lock-screen turn alerts (Web Push).
  * Bump VERSION to force clients to drop old caches. */
-const VERSION = "v6";
+const VERSION = "v7";
 const CACHE = `gamesnight-${VERSION}`;
 const PRECACHE = [
   "/",
@@ -78,6 +78,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/api/rooms") ||
     url.pathname.startsWith("/api/hilo") ||
     url.pathname.startsWith("/api/pick") ||
+    url.pathname.startsWith("/api/push") ||
     // Live match / room pages are unique per code — always straight from the network.
     /^\/games\/[^/]+\/(m|room)\//.test(url.pathname)
   )
@@ -99,4 +100,39 @@ self.addEventListener("fetch", (event) => {
   ) {
     event.respondWith(networkFirst(request));
   }
+});
+
+/* ── Push: "your turn" alerts ───────────────────────────── */
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Games Night", {
+      body: data.body || "It's your turn!",
+      tag: data.tag || "games-night",
+      renotify: true, // buzz again even if an older alert for this game is still showing
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      vibrate: [250, 120, 250, 120, 400],
+      data: { url: data.url || "/" },
+    }),
+  );
+});
+
+// Tapping the alert opens the game (or brings an open tab of it to the front).
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      const open = wins.find((w) => new URL(w.url).pathname === url.pathname);
+      if (open) return open.focus();
+      return self.clients.openWindow(url.href);
+    }),
+  );
 });

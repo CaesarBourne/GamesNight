@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { pushIdFrom } from "@/lib/push-server";
 import type { Action } from "@/games/guess-my-pick/engine";
 import { tokenFrom } from "@/lib/hilo-server";
 import { act, peek, poll } from "@/lib/pick-server";
@@ -12,7 +13,7 @@ export async function GET(req: Request, ctx: Ctx) {
   await connection();
   const code = cleanCode((await ctx.params).code);
   const known = Number(new URL(req.url).searchParams.get("v")) || undefined;
-  const body = code ? await poll(code, tokenFrom(req), known) : null;
+  const body = code ? await poll(code, tokenFrom(req), known, pushIdFrom(req)) : null;
   if (!body) return Response.json({ error: "Match not found" }, { status: 404 });
   return Response.json(body, { headers: { "Cache-Control": "no-store" } });
 }

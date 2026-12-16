@@ -78,6 +78,18 @@ async function init(sql: Sql) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
   await sql`
+    CREATE TABLE IF NOT EXISTS push_subs (
+      id         TEXT PRIMARY KEY,
+      target     TEXT NOT NULL,
+      endpoint   TEXT NOT NULL,
+      p256dh     TEXT NOT NULL,
+      auth       TEXT NOT NULL,
+      seen_at    BIGINT NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      UNIQUE (target, endpoint)
+    )`;
+  await sql`CREATE INDEX IF NOT EXISTS push_subs_target_idx ON push_subs (target)`;
+  await sql`
     CREATE TABLE IF NOT EXISTS seed_batches (
       name       TEXT PRIMARY KEY,
       applied_at TIMESTAMPTZ NOT NULL DEFAULT now()

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Action, Kind, PublicState, Seat } from "@/games/guess-my-pick/engine";
 import { readLocal, writeLocal } from "@/lib/local-cache";
 import { fetchWithTimeout } from "@/lib/net";
+import { pushHeaders, pushTarget } from "@/lib/push-client";
 import { markOwnMove } from "@/lib/turn-alert";
 
 const POLL_MS = 1000;
@@ -58,7 +59,10 @@ export function usePickMatch(code: string) {
         const t = localRef.current ? null : (tokensRef.current.A ?? tokensRef.current.B ?? null);
         const res = await fetchWithTimeout(`/api/pick/${code}?v=${versionRef.current}`, {
           cache: "no-store",
-          headers: t ? { "x-seat-token": t } : {},
+          headers: {
+            ...(t ? { "x-seat-token": t } : {}),
+            ...pushHeaders(t ? pushTarget("pick", code, t === tokensRef.current.A ? "A" : "B") : null),
+          },
         });
         if (cancelled) return;
         if (res.status === 404) return setStatus("missing");
