@@ -103,6 +103,17 @@ export const sfx = {
       [0, 0.14, 0.28].forEach((at) => tone(880, at, 0.1, { type: "square", gain: 0.08 }));
       tone(330, 0.46, 0.5, { type: "sawtooth", gain: 0.1, to: 150 });
     }),
+  /** Loud doorbell, twice: your opponent has played — your turn. */
+  yourTurn: () =>
+    play(() => {
+      [0, 0.55].forEach((at) => {
+        tone(1318.5, at, 0.32, { type: "square", gain: 0.16 });
+        tone(1318.5, at, 0.32, { gain: 0.3 });
+        tone(987.8, at + 0.2, 0.5, { type: "square", gain: 0.14 });
+        tone(987.8, at + 0.2, 0.5, { gain: 0.3 });
+      });
+      tone(1975.5, 1.05, 0.5, { type: "sine", gain: 0.18 });
+    }),
   /** Glass clink: shot taken. */
   clink: () =>
     play(() => {

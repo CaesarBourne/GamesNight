@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Action, PublicState, Seat } from "@/games/higher-or-lower/engine";
 import { readLocal, writeLocal } from "@/lib/local-cache";
 import { fetchWithTimeout } from "@/lib/net";
+import { markOwnMove } from "@/lib/turn-alert";
 
 const POLL_MS = 1000;
 
@@ -95,6 +96,7 @@ export function useMatch(code: string) {
   /** Send an action as `seat` (pass-and-play holds both seats). Returns an error message, if any. */
   const act = useCallback(
     async (action: Action, seat?: Seat): Promise<string | null> => {
+      markOwnMove();
       const t = seat ? tokensRef.current[seat] : (tokensRef.current.A ?? tokensRef.current.B);
       try {
         const res = await fetchWithTimeout(`/api/hilo/${code}`, {
@@ -104,6 +106,7 @@ export function useMatch(code: string) {
         });
         const body = await res.json().catch(() => ({}));
         absorb(body);
+        markOwnMove();
         if (typeof body.token === "string") {
           tokensRef.current = { ...tokensRef.current, B: body.token };
           saveTokens(code, tokensRef.current);
