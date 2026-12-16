@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Action, PublicState, Seat } from "@/games/higher-or-lower/engine";
 import { readLocal, writeLocal } from "@/lib/local-cache";
 import { fetchWithTimeout } from "@/lib/net";
+import { pushHeaders, pushTarget } from "@/lib/push-client";
 import { markOwnMove } from "@/lib/turn-alert";
 
 const POLL_MS = 1000;
@@ -64,7 +65,10 @@ export function useMatch(code: string) {
         const t = pollToken(localRef.current);
         const res = await fetchWithTimeout(`/api/hilo/${code}?v=${versionRef.current}`, {
           cache: "no-store",
-          headers: t ? { "x-seat-token": t } : {},
+          headers: {
+            ...(t ? { "x-seat-token": t } : {}),
+            ...pushHeaders(t ? pushTarget("hilo", code, t === tokensRef.current.A ? "A" : "B") : null),
+          },
         });
         if (cancelled) return;
         if (res.status === 404) return setStatus("missing");

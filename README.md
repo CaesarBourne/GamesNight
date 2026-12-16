@@ -56,6 +56,17 @@ npm run build && npm start
   plays a loud doorbell chime, vibrates (Android) and flashes the tab title if the app is in the
   background (`src/lib/turn-alert.ts`). Your own moves never ring your phone. In Truth or Dare rooms
   it rings on the other phones whenever someone moves the game on to the next player.
+- **Lock-screen alerts (Web Push):** tap **🔔 Alert me when it's my turn** in an online match or room.
+  After that, when the turn comes to you and the app isn't on screen (phone locked, app closed,
+  other tab), you get a notification, for example *"Mel asked: “Do they fly?” — tap to answer."*.
+  Tapping it opens the game. Polls carry an `x-push-id` header while the page is visible; a phone
+  seen on screen in the last 4 s gets the in-app chime instead of a push. Code: `src/lib/push-server.ts`
+  (sending, using `after()` so moves aren't slowed), `src/lib/push-client.ts` +
+  `src/components/PushToggle.tsx` (opt-in), `src/app/api/push/route.ts` (subscribe; a match seat
+  needs its seat token), the `push`/`notificationclick` handlers in `public/sw.js`, and the
+  `push_subs` table. **iPhone:** iOS 16.4+ only, and only once Games Night is added to the Home
+  Screen and opened from there. Safari tabs can't get push, so the button explains this instead.
+  Needs the VAPID keys below; without them the button just doesn't show.
   - Truth or Dare: ding when the picker lands, swoosh when a card flips in, buzzer on Pass, ticks in the
     last 5 s of the hourglass then an alarm at time-up, fanfare on Done, glass clink on "Shot taken".
   - Higher or Lower / Guess My Pick: fanfare for a correct guess, buzzer for the player who got cracked
@@ -107,6 +118,8 @@ npm run build && npm start
 | --- | --- |
 | `DATABASE_URL` | Supabase → Connect → **Transaction pooler** string (port `6543`), with your DB password filled in |
 | `ADMIN_PASSWORD` | your admin password |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | lock-screen alerts. Generate once with `npx web-push generate-vapid-keys` (keep the private key secret; changing keys means players must turn alerts on again) |
+| `VAPID_SUBJECT` | optional: `mailto:you@…` or your site URL, sent to push services as a contact (defaults to the Vercel production URL) |
 
 When `DATABASE_URL` is set the app uses Postgres (`src/lib/pg.ts`); tables are created and the deck is
 seeded automatically on the first request. Without it, it uses the local SQLite file — which needs a

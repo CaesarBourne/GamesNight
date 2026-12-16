@@ -19,6 +19,7 @@ import {
   type Mode,
 } from "@/games/truth-or-dare/state";
 import type { Kind, Prompt } from "@/games/truth-or-dare/types";
+import { PushToggle } from "@/components/PushToggle";
 import { SoundToggle } from "@/components/SoundToggle";
 import { fetchWithLocalCache } from "@/lib/local-cache";
 import { sfx } from "@/lib/sfx";
@@ -220,6 +221,7 @@ export function TruthOrDare({ room = null, invite = false }: { room?: string | n
     return (
       <Shell offline={offline}>
         {roomBar}
+        {room && <PushToggle game="room" code={room} />}
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Who&apos;s playing?</h2>
           {room && (
@@ -353,6 +355,7 @@ export function TruthOrDare({ room = null, invite = false }: { room?: string | n
           {MODES.find((m) => m.id === s.mode)?.emoji} {s.mode} mode
         </p>
       )}
+      {room && <PushToggle game="room" code={room} />}
 
       {stage !== "card" ? (
         <div className="flex flex-1 flex-col justify-center gap-8 short:flex-row short:items-center short:gap-6 short:[&>*]:flex-1 short:[&>*:first-child]:max-w-[68dvh]">

@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { InviteSheet } from "@/components/InviteSheet";
 import { PickLogo } from "@/components/PickLogo";
+import { PushToggle } from "@/components/PushToggle";
 import { SoundToggle } from "@/components/SoundToggle";
 import {
   ANSWERS,
   KINDS,
   NOTE_MAX,
   other,
+  turnKey,
   turnsLeft,
   type Entry,
   type Kind,
@@ -50,7 +52,8 @@ export function PickMatch({ code, invite = false }: { code: string; invite?: boo
   const [inviteOpen, setInviteOpen] = useState(invite);
   const seatsHere: Seat[] = !state ? [] : state.local ? ["A", "B"] : tokens.A ? ["A"] : tokens.B ? ["B"] : [];
   usePickSounds(state, seatsHere);
-  useTurnAlert(pickTurnKey(state, state && !state.local ? (seatsHere[0] ?? null) : null));
+  const alertSeat = state && !state.local ? (seatsHere[0] ?? null) : null;
+  useTurnAlert(state && alertSeat ? turnKey(state, alertSeat) : null);
 
   if (status === "missing") {
     return (
@@ -97,6 +100,9 @@ export function PickMatch({ code, invite = false }: { code: string; invite?: boo
         <InviteSheet path={path(code)} code={code} title="Guess My Pick — can you read my mind?" onClose={() => setInviteOpen(false)} />
       )}
       {!local && me && state.names.B && state.phase !== "match-over" && <AwayBanner state={state} me={me} away={away} />}
+      {!local && me && state.phase !== "match-over" && (
+        <PushToggle game="pick" code={code} seat={me} seatToken={tokens[me] ?? null} />
+      )}
       <Stage {...p} />
     </Frame>
   );
@@ -104,14 +110,6 @@ export function PickMatch({ code, invite = false }: { code: string; invite?: boo
 
 /* ── sounds ────────────────────────────────────────────── */
 
-/** What I (online) have to do right now — null while waiting on my opponent. */
-function pickTurnKey(state: PublicState | null, me: Seat | null): string | null {
-  if (!state || !me) return null;
-  if (state.phase === "picking") return state.ready[me] ? null : `${state.round}-pick`;
-  if (state.phase !== "playing") return null;
-  const actor: Seat = state.pending ? other(state.pending.by) : state.turn;
-  return actor === me ? `${state.round}-${state.log.length}-${state.pending ? "reply" : "turn"}` : null;
-}
 
 /** Ding for a new question/guess to deal with, beep for answers, fanfare/buzzer for guesses. */
 function usePickSounds(state: PublicState | null, seats: Seat[]) {

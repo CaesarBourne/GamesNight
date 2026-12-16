@@ -500,3 +500,35 @@ export function applyAction(
     }
   }
 }
+
+/* ── whose move is it (for "your turn" alerts) ─────────── */
+
+/** What `seat` has to do right now (changes with each new thing), or null while waiting on the opponent. */
+export function turnKey(pub: PublicState, seat: Seat): string | null {
+  const d = pub.duel;
+  if (d) {
+    if (pub.phase === "setting") return d.ready[seat] ? null : `${pub.round}-set`;
+    if (pub.phase !== "guessing") return null;
+    return d.turn === seat ? `${pub.round}-${d.guesses.A.length + d.guesses.B.length}` : null;
+  }
+  if (pub.phase === "setting") return pub.setter === seat ? `${pub.round}-${pub.turn}-set` : null;
+  if (pub.phase === "guessing") return pub.guesser === seat ? `${pub.round}-${pub.turn}-guess` : null;
+  return null;
+}
+
+/** Lock-screen notification text for `seat`'s turn. */
+export function turnMessage(pub: PublicState, seat: Seat): { title: string; body: string } {
+  const opp = pub.names[other(seat)] ?? "Your opponent";
+  const title = "🔼 Your turn — Higher or Lower";
+  if (pub.phase === "setting") {
+    if (pub.duel) return { title, body: pub.round === 1 ? `${opp} joined — set your secret number!` : "New round — set your secret number!" };
+    return { title, body: `Set a secret number for ${opp} to guess.` };
+  }
+  if (pub.duel) {
+    const last = pub.duel.guesses[other(seat)].at(-1);
+    if (last?.hint === "timeout") return { title, body: `${opp} ran out of time. Your guess!` };
+    if (last) return { title, body: `${opp} guessed ${last.value}. Your guess!` };
+    return { title, body: "Your guess!" };
+  }
+  return { title, body: `${opp} has set the number — start guessing!` };
+}

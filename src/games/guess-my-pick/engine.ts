@@ -411,3 +411,26 @@ export function applyAction(
   }
   return fail("Unknown action.");
 }
+
+/* ── whose move is it (for "your turn" alerts) ─────────── */
+
+/** What `seat` has to do right now (changes with each new thing), or null while waiting on the opponent. */
+export function turnKey(pub: PublicState, seat: Seat): string | null {
+  if (pub.phase === "picking") return pub.ready[seat] ? null : `${pub.round}-pick`;
+  if (pub.phase !== "playing") return null;
+  const actor: Seat = pub.pending ? other(pub.pending.by) : pub.turn;
+  return actor === seat ? `${pub.round}-${pub.log.length}-${pub.pending ? "reply" : "turn"}` : null;
+}
+
+/** Lock-screen notification text for `seat`'s turn. */
+export function turnMessage(pub: PublicState, seat: Seat): { title: string; body: string } {
+  const opp = pub.names[other(seat)] ?? "Your opponent";
+  const title = "🔮 Your turn — Guess My Pick";
+  if (pub.phase === "picking") {
+    return { title, body: pub.round === 1 ? `${opp} joined — choose your secret pick!` : "New round — choose your secret pick!" };
+  }
+  const p = pub.pending;
+  if (p?.type === "question") return { title, body: `${opp} asked: “${p.text}” — tap to answer.` };
+  if (p?.type === "guess") return { title, body: `${opp} guessed “${p.text}” — are they right?` };
+  return { title, body: "Your turn to ask or guess." };
+}
